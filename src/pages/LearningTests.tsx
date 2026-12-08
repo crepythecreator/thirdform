@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Arrow } from '../components/Interface'
 import { JournalShell } from './JournalShell'
+import { quizzes } from '../../shared/quizzes.mjs'
 
 type Quiz = {
   id: string
@@ -14,6 +15,46 @@ type Reward = { code: string; redeemed: boolean; percent: number }
 type Progress = { unlocked: true; quizzes: Quiz[]; passed: string[]; reward: Reward | null }
 type Session = Progress | { unlocked: false }
 type Result = Progress & { score: number; feedback: { correct: boolean; explanation: string }[] }
+
+const demoToken = 'demo-third-form'
+const demoStorageKey = 'third-form-demo-passes'
+const demoQuizzes = quizzes.map(({ id, title, article, items }) => ({
+  id, title, article,
+  questions: items.map(({ question, options }) => ({ question, options })),
+}))
+
+function demoProgress(): Progress {
+  let saved: unknown
+  try {
+    saved = JSON.parse(localStorage.getItem(demoStorageKey) ?? '[]')
+  } catch {
+    saved = []
+  }
+  const passed = Array.isArray(saved)
+    ? demoQuizzes.filter(({ id }) => saved.includes(id)).map(({ id }) => id)
+    : []
+  return { unlocked: true, quizzes: demoQuizzes, passed, reward: null }
+}
+
+function submitDemo(progress: Progress, quizId: string, answers: number[]): Result {
+  const quiz = quizzes.find(({ id }) => id === quizId)
+  if (!quiz) throw new Error('Тест не найден.')
+  const feedback = quiz.items.map(({ correct, explanation }, index) => ({
+    correct: answers[index] === correct,
+    explanation,
+  }))
+  const score = feedback.filter(({ correct }) => correct).length
+  const passed = Array.from(new Set([...progress.passed, ...demoProgress().passed]))
+  if (score === quiz.items.length && !passed.includes(quizId)) {
+    passed.push(quizId)
+    try {
+      localStorage.setItem(demoStorageKey, JSON.stringify(passed))
+    } catch {
+      // The current page can still show progress when storage is disabled.
+    }
+  }
+  return { ...progress, passed, score, feedback }
+}
 
 async function learningRequest<T>(path: string, value?: object, signal?: AbortSignal): Promise<T> {
   const request = value ? {
@@ -30,7 +71,11 @@ async function learningRequest<T>(path: string, value?: object, signal?: AbortSi
   return data as T
 }
 
-function QuizForm({ quiz, onResult }: { quiz: Quiz; onResult: (result: Result) => void }) {
+function QuizForm({ quiz, onSubmit, onResult }: {
+  quiz: Quiz
+  onSubmit: (answers: number[]) => Result | Promise<Result>
+  onResult: (result: Result) => void
+}) {
   const [answers, setAnswers] = useState<Record<number, number>>({})
   const [result, setResult] = useState<Result | null>(null)
   const [error, setError] = useState('')
@@ -53,10 +98,7 @@ function QuizForm({ quiz, onResult }: { quiz: Quiz; onResult: (result: Result) =
     setError('')
 
     try {
-      const current = await learningRequest<Result>('answer', {
-        quizId: quiz.id,
-        answers: quiz.questions.map((_, index) => answers[index]),
-      })
+      const current = await onSubmit(quiz.questions.map((_, index) => answers[index]))
       setResult(current)
       onResult(current)
     } catch (reason) {
@@ -138,8 +180,9 @@ function RewardCode({ reward }: { reward: Reward }) {
 }
 
 function TestPage({ token }: { token: string }) {
+  const demo = token === demoToken
   const mainRef = useRef<HTMLElement>(null)
-  const [session, setSession] = useState<Session | null>(null)
+  const [session, setSession] = useState<Session | null>(() => demo ? demoProgress() : null)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [active, setActive] = useState<string | null>(null)
@@ -147,12 +190,13 @@ function TestPage({ token }: { token: string }) {
 
   useEffect(() => {
     document.title = 'Тесты с бирки — ТРЕТЬЯ ФОРМА'
-    if (token && window.location.hash) {
+    if (token && !demo && window.location.hash) {
       history.replaceState(history.state, '', window.location.pathname)
     }
-  }, [token])
+  }, [demo, token])
 
   useEffect(() => {
+    if (demo) return
     const controller = new AbortController()
     const activate = Boolean(token)
     void learningRequest<Session>(
@@ -165,7 +209,7 @@ function TestPage({ token }: { token: string }) {
       if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'Не удалось открыть тесты.')
     })
     return () => controller.abort()
-  }, [token, attempt])
+  }, [demo, token, attempt])
 
   return (
     <JournalShell mainRef={mainRef} initial="dark">
@@ -174,10 +218,10 @@ function TestPage({ token }: { token: string }) {
           <Link to="/learn" className="text-link article-back"><Arrow direction="left" /> В журнал</Link>
           <div className="tests-heading">
             <div>
-              <p className="micro">Доступ по QR-коду с мерча</p>
+              <p className="micro">{demo ? 'Демо по QR-коду' : 'Доступ по QR-коду с мерча'}</p>
               <h1 className="display" id="tests-title">Тесты<br />с бирки<span>.</span></h1>
             </div>
-            <div className="pass-value display" aria-hidden="true">−10<span>%</span></div>
+            {!demo && <div className="pass-value display" aria-hidden="true">−10<span>%</span></div>}
           </div>
           {error && (
             <div className="locked-message">
@@ -198,6 +242,7 @@ function TestPage({ token }: { token: string }) {
           )}
           {session?.unlocked && (
             <>
+              {demo && <p>Прогресс сохраняется в этом браузере. В демо промокод не выдаётся.</p>}
               <div className="test-progress">
                 <p role="status">Пройдено {session.passed.length} из {session.quizzes.length} тестов</p>
                 <progress aria-label="Прогресс тестов" value={session.passed.length} max={session.quizzes.length} />
@@ -215,7 +260,16 @@ function TestPage({ token }: { token: string }) {
                   </li>
                 ))}
               </ul>
-              {quiz && <QuizForm key={quiz.id} quiz={quiz} onResult={setSession} />}
+              {quiz && (
+                <QuizForm
+                  key={quiz.id}
+                  quiz={quiz}
+                  onSubmit={(answers) => demo
+                    ? submitDemo(session, quiz.id, answers)
+                    : learningRequest<Result>('answer', { quizId: quiz.id, answers })}
+                  onResult={setSession}
+                />
+              )}
             </>
           )}
         </div>

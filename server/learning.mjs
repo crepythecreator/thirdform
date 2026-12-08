@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { hashToken, newToken, openLearningDatabase, rewardPercent, sessionSeconds, transaction } from './database.mjs'
-import { quizzes } from './quizzes.mjs'
+import { quizzes } from '../shared/quizzes.mjs'
 
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/
 const cookieName = 'tf_learn'
