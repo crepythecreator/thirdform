@@ -1,0 +1,266 @@
+:root {
+  --warm: #f3efe9;
+  --oxblood: #49090d;
+  --viewport-color: #111111;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html, body, .viewport-color {
+  background-color: var(--viewport-color);
+  transition: background-color .38s;
+}
+.viewport-color {
+  display: none;
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 6;
+  height: max(1px, var(--safe-bottom));
+  background-color: var(--viewport-color);
+  pointer-events: none;
+}
+
+.header--warm {
+  --header-bg: 243 239 233;
+  --header-line: rgb(17 17 17 / .19);
+  --header-btn-bg: var(--ink);
+  --header-btn-color: var(--paper);
+  color: var(--ink);
+}
+.header--oxblood { --header-bg: 73 9 13; }
+.site-header { padding-top: var(--safe-top); background-color: rgb(var(--header-bg)); }
+
+.campaign {
+  min-height: var(--section-height);
+  background: var(--oxblood);
+  isolation: isolate;
+  overflow: clip;
+}
+.campaign-media {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  overflow: clip;
+}
+.campaign .hero-photo { position: absolute; inset: var(--header) 0 -7%; }
+.campaign .hero-photo img { width: 100%; height: 100%; object-fit: cover; object-position: 53% top; }
+.campaign-media::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(47 3 7 / .44), transparent 70%);
+}
+.campaign-wrap {
+  position: relative;
+  min-height: var(--section-height);
+  padding-block: calc(var(--header) + clamp(28px, 6dvh, 76px)) calc(12px + var(--safe-bottom));
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: clamp(15px, 3.2dvh, 42px);
+}
+.campaign-kicker {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: #fcdfd8;
+}
+.campaign-kicker > span, .drop-kicker > span, .piece-kicker > span {
+  font-size: 1.45rem;
+  font-weight: 450;
+  line-height: .8;
+}
+.campaign-identity { align-self: end; padding-bottom: clamp(20px, 7dvh, 76px); }
+.campaign-title {
+  color: #fff9f3;
+  font-size: clamp(4.05rem, 8.65vw, 10.1rem);
+  line-height: .93;
+  font-weight: 640;
+  letter-spacing: -.06em;
+}
+.campaign-action { display: flex; align-items: flex-end; gap: clamp(22px, 3.5vw, 62px); margin-top: clamp(17px, 4dvh, 40px); }
+.campaign-action p { font-size: clamp(.92rem, 1.3vw, 1.4rem); line-height: 1.35; font-weight: 560; }
+.campaign-action .button { min-height: 50px; border: 0; min-width: 190px; }
+.campaign-bottom {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  color: #fff1ea;
+  border-top: 1px solid rgb(255 246 241 / .33);
+}
+.campaign-bottom .text-link { justify-self: end; }
+.campaign-mark { display: block; width: 24px; color: #fff1ea; }
+
+.drop-editorial { color: var(--ink); background: var(--warm); }
+.drop-editorial .screen-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
+  align-items: center;
+  gap: clamp(30px, 5.7vw, 112px);
+}
+.drop-copy { min-width: 0; }
+.drop-kicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: clamp(15px, 3dvh, 34px);
+}
+.drop-kicker > span { color: var(--red); }
+.drop-heading .section-title {
+  font-size: clamp(2.95rem, 6.7vw, 8rem);
+  line-height: .91;
+  letter-spacing: -.065em;
+  font-weight: 625;
+}
+.merch-price-note { margin-top: 9px; color: #5e5550; font-size: .73rem; }
+.merch-index { margin-top: clamp(17px, 4dvh, 51px); border-bottom: 1px solid #bcb3a9; }
+.merch-link {
+  min-height: 61px;
+  padding: 6px 6px 6px 0;
+  display: grid;
+  grid-template-columns: 48px minmax(18px, auto) minmax(0, 1fr) auto 18px;
+  gap: clamp(7px, 1.07vw, 16px);
+  align-items: center;
+  border-top: 1px solid #bcb3a9;
+  transition: background-color .22s, padding .35s var(--ease);
+}
+.merch-link:focus-visible { outline-offset: -2px; }
+.merch-link:hover, .merch-link:focus-visible { padding-inline: 8px; background: #e8dfd5; }
+.merch-link[data-preview="true"] > svg { color: var(--red); }
+.merch-thumb { width: 48px; height: 48px; overflow: clip; background: #e1d8ce; }
+.merch-thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform .6s var(--ease); }
+.merch-link:hover img { transform: scale(1.05); }
+.merch-number { color: #635951; }
+.merch-name {
+  font-size: clamp(.94rem, 1.35vw, 1.3rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -.02em;
+}
+.merch-name span { display: block; font-size: .69rem; letter-spacing: .01em; font-weight: 620; margin-top: 4px; color: #5e5550; }
+.merch-price { font-size: clamp(.72rem, .97vw, .93rem); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.drop-feature {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: clamp(390px, 72dvh, 780px);
+  overflow: clip;
+  background: #343230;
+}
+.drop-feature img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; animation: piece-image-in .43s var(--ease) both; }
+.drop-feature-arrow {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 55px;
+  height: 55px;
+  display: grid;
+  place-items: center;
+  background: var(--red);
+  color: var(--paper);
+}
+.drop-feature-arrow svg { transition: transform .3s var(--ease); }
+.drop-feature:hover .drop-feature-arrow svg { transform: translate(3px, -3px); }
+
+.philosophy-editorial { background-color: var(--ink); color: var(--paper); }
+.philosophy-editorial .philosophy-body { display: grid; gap: clamp(16px, 4vw, 68px); margin-block: auto; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: center; }
+.philosophy-editorial .section-title {
+  font-size: clamp(3rem, 8.65vw, 9.7rem);
+  font-weight: 620;
+  line-height: .96;
+  letter-spacing: -.055em;
+}
+.philosophy-editorial .section-title span { color: var(--red); }
+.philosophy-editorial .philosophy-mark {
+  width: min(100%, 410px);
+  margin: 0;
+  justify-self: end;
+  color: var(--red);
+}
+.philosophy-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  border-top: 1px solid rgb(255 255 255 / .26);
+  padding-top: clamp(14px, 3dvh, 33px);
+  margin-top: clamp(20px, 5dvh, 52px);
+}
+.philosophy-text p:first-child { font-size: clamp(1.2rem, 2.4vw, 2.6rem); font-weight: 760; letter-spacing: -.035em; }
+.philosophy-text p:last-child { max-width: 42ch; font-size: clamp(.89rem, 1.25vw, 1.16rem); color: #e7ddd7; }
+
+@keyframes piece-image-in { from { opacity: .48; } to { opacity: 1; } }
+
+@media (max-width: 820px) {
+  .screen-wrap { padding-bottom: calc(25px + var(--safe-bottom)); }
+  .scan-footer { padding-bottom: calc(18px + var(--safe-bottom)); }
+  .campaign .hero-photo { inset: var(--header) 0 0; }
+  .campaign .hero-photo img { object-position: 84% 39%; }
+  .campaign-media::after { background: linear-gradient(0deg, #260407 0%, rgb(38 4 7 / .83) 16%, transparent 59%); }
+  .campaign-wrap { gap: 12px; padding-top: calc(var(--header) + 18px); padding-bottom: calc(6px + var(--safe-bottom)); }
+  .campaign-title { font-size: clamp(3.55rem, 12.5vw, 7.4rem); }
+  .campaign-identity { padding-bottom: 10px; }
+  .campaign-action { gap: 13px; flex-wrap: wrap; margin-top: 18px; align-items: center; }
+  .campaign-action .button { min-width: min(100%, 180px); min-height: 45px; font-size: .79rem; }
+  .campaign-action p { font-size: .9rem; }
+  .campaign-kicker { color: #fff9f3; }
+  .campaign-bottom .text-link { min-height: 40px; }
+  .campaign-mark { width: 19px; }
+
+  .drop-editorial .screen-wrap { grid-template-columns: minmax(0, 1fr); gap: 0; align-items: center; }
+  .drop-heading .section-title { font-size: clamp(2.22rem, 6.7vw, 5.1rem); }
+  .drop-heading .section-title br { display: none; }
+  .drop-feature { display: none; }
+  .merch-index { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 9px; border-bottom: 0; }
+  .merch-link {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto auto;
+    gap: 4px 6px;
+    padding: 0 0 8px;
+    border-top: 0;
+    border-bottom: 1px solid #bcb3a9;
+  }
+  .merch-link:hover, .merch-link:focus-visible { padding-inline: 0; }
+  .merch-thumb { grid-column: 1 / -1; width: 100%; height: clamp(105px, 19.5dvh, 216px); margin-bottom: 3px; }
+  .merch-thumb img { object-position: 50% 37%; }
+  .merch-name { grid-column: 1; font-size: .92rem; }
+  .merch-number { display: none; }
+  .merch-price { grid-column: 1; font-size: .75rem; }
+  .merch-link > svg { grid-column: 2; grid-row: 2; }
+
+  .philosophy-editorial .philosophy-body { grid-template-columns: minmax(0, 1fr) minmax(0, .33fr); gap: 9px; }
+  .philosophy-editorial .section-title { font-size: clamp(2.74rem, 10.3vw, 6rem); }
+  .philosophy-editorial .philosophy-mark { display: block; width: min(100%, 128px); }
+  .philosophy-text { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+}
+
+@media (max-width: 380px) {
+  .campaign-title { font-size: clamp(2.95rem, 12vw, 4.65rem); }
+  .campaign-action p { font-size: .82rem; }
+  .campaign-action .button { min-width: 155px; }
+  .merch-name { font-size: .83rem; }
+}
+@media (max-width: 480px) and (max-height: 730px) {
+  .screen-wrap { padding-bottom: calc(16px + var(--safe-bottom)); }
+  .scan-footer { padding-bottom: calc(12px + var(--safe-bottom)); }
+  .merch-thumb { height: clamp(94px, 17.5dvh, 150px); }
+}
+@media (max-width: 360px) and (max-height: 620px) {
+  .merch-thumb { height: clamp(76px, 15dvh, 96px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .merch-link:hover img, .drop-feature:hover .drop-feature-arrow svg { transform: none; }
+}
+@media (pointer: coarse) {
+  .viewport-color { display: block; }
+}
+
+.scan-pass { display: grid; align-content: center; gap: 13px; justify-self: center; width: min(100%, 440px); min-height: clamp(135px, 37dvh, 338px); padding: clamp(13px, 3vw, 40px); background: var(--red); }
+.scan-pass .display { font-size: clamp(2.9rem, 9vw, 8.7rem); white-space: nowrap; }
+.scan-pass .micro { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.scan-pass:hover { background: #8d191e; }
+
+@media (max-width: 820px) {
+.scan-pass { min-height: 122px; justify-self: start; max-width: 250px; }
+.scan-pass .display { font-size: clamp(2.75rem, 11vw, 5.5rem); }
+}
