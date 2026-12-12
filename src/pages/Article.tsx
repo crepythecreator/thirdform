@@ -3,12 +3,12 @@ import { Link, Navigate, useParams } from 'react-router-dom'
 import { articles } from '../articles'
 import type { ArticlePhoto } from '../articles'
 import { Arrow } from '../components/Interface'
-import { RubleDiagram } from '../components/Ruble'
+import ArticleInteractive from './ArticleInteractive'
 import { JournalShell } from './JournalShell'
 
 function Illustration({ photo, lead = false }: { photo: ArticlePhoto; lead?: boolean }) {
   return (
-    <figure className={lead ? 'article-photo article-photo--lead' : 'article-photo'}>
+    <figure className="article-photo" data-portrait={photo.portrait || undefined}>
       <div className="article-photo-frame">
         <img
           src={photo.src}
@@ -26,10 +26,43 @@ function Illustration({ photo, lead = false }: { photo: ArticlePhoto; lead?: boo
 export default function Article() {
   const { slug } = useParams()
   const mainRef = useRef<HTMLElement>(null)
+  const articleRef = useRef<HTMLElement>(null)
+  const progressRef = useRef<HTMLSpanElement>(null)
   const article = articles.find((item) => item.slug === slug)
 
   useEffect(() => {
     if (article) document.title = `${article.title} — Журнал «Третья форма»`
+  }, [article])
+
+  useEffect(() => {
+    const body = articleRef.current
+    const progress = progressRef.current
+    if (!body || !progress) return
+
+    let frame = 0
+    function update() {
+      if (!body || !progress || frame) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        const { top, height } = body.getBoundingClientRect()
+        const offset = progress.getBoundingClientRect().top
+        const distance = Math.max(1, height - window.innerHeight + offset)
+        const fraction = Math.min(1, Math.max(0, (offset - top) / distance))
+        progress.style.transform = `scaleX(${fraction})`
+      })
+    }
+
+    const observer = new ResizeObserver(update)
+    observer.observe(body)
+    window.addEventListener('scroll', update, { passive: true })
+    window.addEventListener('resize', update)
+    update()
+    return () => {
+      window.removeEventListener('scroll', update)
+      window.removeEventListener('resize', update)
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+    }
   }, [article])
 
   if (!article) return <Navigate to="/learn" replace />
@@ -37,7 +70,8 @@ export default function Article() {
 
   return (
     <JournalShell mainRef={mainRef}>
-      <article className="journal-article">
+      <div className="article-read-progress" aria-hidden="true"><span ref={progressRef} /></div>
+      <article className="journal-article" ref={articleRef}>
         <header className="article-heading" data-tone="warm">
           <div className="wrap article-top">
             <Link to="/learn#materials" className="text-link article-back"><Arrow direction="left" /> Все статьи</Link>
@@ -60,7 +94,7 @@ export default function Article() {
                   {paragraphs.map((text) => <p key={text}>{text}</p>)}
                   {photo && <Illustration photo={photo} />}
                   {article.slug === 'tri-formy-rublya' && index === 0 && (
-                    <div className="article-diagram red-section"><RubleDiagram /></div>
+                    <ArticleInteractive />
                   )}
                 </section>
               ))}

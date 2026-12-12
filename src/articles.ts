@@ -5,6 +5,7 @@ export type ArticlePhoto = {
   alt: string
   caption: string
   thumbnail?: string
+  portrait?: boolean
 }
 
 type Chapter = {
@@ -283,6 +284,7 @@ export const articles: readonly Article[] = [
     minutes: 4,
     photo: {
       src: '/images/merch/ne-kripta/look.webp',
+      portrait: true,
       thumbnail: '/images/journal/crypto-small.webp',
       alt: 'Человек достаёт из кармана чёрный кардхолдер с металлическим знаком рубля',
       caption: 'Кардхолдер «Не крипта» из коллекции «Третьей формы». Визуализация образа.',
@@ -393,6 +395,7 @@ export const articles: readonly Article[] = [
         ],
         photo: {
           src: '/images/merch/ravenstvo/look.webp',
+          portrait: true,
           alt: 'Хлопковый шопер с красным знаком рубля и формулой равенства',
           caption: 'Шопер «Равенство». Визуализация образа «Третьей формы».',
         },

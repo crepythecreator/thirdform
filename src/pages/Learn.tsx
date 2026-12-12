@@ -17,9 +17,9 @@ export default function Learn() {
             <p>Как устроен цифровой рубль, что про него выдумали и как им пользоваться.</p>
             <a className="button button-red" href="#materials">Читать статьи <Arrow direction="down" /></a>
           </div>
-          <div className="journal-cover-art" aria-hidden="true">
-            <div className="journal-target"><RubleMark /></div>
-            <span className="display journal-equation">1 = 1 = 1</span>
+          <div className="journal-cover-art">
+            <div className="journal-target" aria-hidden="true"><RubleMark /></div>
+            <span className="display journal-equation" role="img" aria-label="Номинал одинаков во всех трёх формах">1 = 1 = 1</span>
           </div>
         </div>
       </section>
@@ -33,7 +33,7 @@ export default function Learn() {
           <div className="journal-stories">
             {articles.map((article) => (
               <Link className="journal-story" to={`/learn/${article.slug}`} key={article.slug}>
-                <div className="journal-story-photo">
+                <div className="journal-story-photo" aria-hidden="true">
                   <img src={article.photo.thumbnail ?? article.photo.src} alt="" loading="lazy" decoding="async" />
                 </div>
                 <div className="journal-story-copy">
@@ -48,7 +48,7 @@ export default function Learn() {
         </div>
       </section>
 
-      <section className="journal-pass" data-tone="red" aria-labelledby="pass-title">
+      <section className="journal-pass" data-tone="dark" aria-labelledby="pass-title">
         <div className="wrap journal-pass-grid">
           <div>
             <h2 className="display" id="pass-title">Тесты с бирки</h2>

@@ -62,7 +62,9 @@ async function learningRequest<T>(path: string, value?: object, signal?: AbortSi
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(value),
   } : undefined
-  const response = await fetch(`/api/learning/${path}`, { ...request, signal })
+  const response = await fetch(`/api/learning/${path}`, { ...request, signal }).catch(() => {
+    throw new Error('Не удалось связаться с сервисом тестов. Попробуйте ещё раз.')
+  })
   if (!response.headers.get('content-type')?.includes('application/json')) {
     throw new Error('Сервис тестов временно недоступен. Попробуйте ещё раз.')
   }
@@ -71,30 +73,54 @@ async function learningRequest<T>(path: string, value?: object, signal?: AbortSi
   return data as T
 }
 
-function QuizForm({ quiz, onSubmit, onResult }: {
+function TestProgress({ label, completed, total }: { label: string; completed: number; total: number }) {
+  const progress = total ? completed / total : 0
+  return (
+    <div
+      className="test-meter"
+      role="progressbar"
+      aria-label={label}
+      aria-valuenow={completed}
+      aria-valuemax={total}
+    >
+      <span style={{ transform: `scaleX(${progress})` }} />
+    </div>
+  )
+}
+
+function QuizForm({ quiz, onSubmit, onResult, onPending }: {
   quiz: Quiz
   onSubmit: (answers: number[]) => Result | Promise<Result>
   onResult: (result: Result) => void
+  onPending: (pending: boolean) => void
 }) {
   const [answers, setAnswers] = useState<Record<number, number>>({})
+  const [step, setStep] = useState(0)
   const [result, setResult] = useState<Result | null>(null)
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
+  const submitting = useRef(false)
   const resultRef = useRef<HTMLHeadingElement>(null)
-  const titleRef = useRef<HTMLHeadingElement>(null)
-
-  useEffect(() => {
-    titleRef.current?.focus()
-  }, [])
+  const questionRef = useRef<HTMLHeadingElement>(null)
+  const question = quiz.questions[step]
+  const isLast = step === quiz.questions.length - 1
 
   useEffect(() => {
     if (result) resultRef.current?.focus()
-  }, [result])
+    else questionRef.current?.focus()
+  }, [step, result])
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (pending) return
+    if (submitting.current || answers[step] === undefined) return
+    if (!isLast) {
+      setStep(step + 1)
+      return
+    }
+
+    submitting.current = true
     setPending(true)
+    onPending(true)
     setError('')
 
     try {
@@ -104,14 +130,16 @@ function QuizForm({ quiz, onSubmit, onResult }: {
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Не удалось проверить ответы.')
     } finally {
+      submitting.current = false
       setPending(false)
+      onPending(false)
     }
   }
 
   return (
     <div className="journal-test-form">
       <Link to={`/learn/${quiz.article}`} className="text-link test-reading">Открыть статью <Arrow direction="diagonal" /></Link>
-      <h2 className="display" ref={titleRef} tabIndex={-1}>{quiz.title}</h2>
+      <h2 className="display">{quiz.title}</h2>
       {result ? (
         <div className="test-result">
           <h3 ref={resultRef} tabIndex={-1}>{result.score} из {quiz.questions.length} верно</h3>
@@ -128,54 +156,78 @@ function QuizForm({ quiz, onSubmit, onResult }: {
             <button type="button" className="button button-outline" onClick={() => {
               setResult(null)
               setAnswers({})
-              titleRef.current?.focus()
+              setStep(0)
             }}>Попробовать ещё раз <Arrow /></button>
           )}
         </div>
       ) : (
-        <form className="quiz-form" onSubmit={submit}>
-          {quiz.questions.map(({ question, options }, index) => (
-            <fieldset key={question}>
-              <legend><span className="micro">0{index + 1} / 0{quiz.questions.length}</span>{question}</legend>
+        <form className="quiz-form" onSubmit={submit} aria-busy={pending}>
+          <p className="micro quiz-step-count">Вопрос {step + 1} из {quiz.questions.length}</p>
+          <TestProgress label="Отвечено вопросов" completed={Object.keys(answers).length} total={quiz.questions.length} />
+          <div className="quiz-step" key={question.question}>
+            <h3 ref={questionRef} id={`question-${quiz.id}-${step}`} tabIndex={-1}>{question.question}</h3>
+            <fieldset aria-labelledby={`question-${quiz.id}-${step}`} disabled={pending}>
               <div className="quiz-options">
-                {options.map((option, choice) => (
+                {question.options.map((option, choice) => (
                   <label className="quiz-option" key={option}>
-                    <input type="radio" name={`question-${index}`} required checked={answers[index] === choice} onChange={() => setAnswers({ ...answers, [index]: choice })} />
+                    <input type="radio" name={`question-${step}`} required checked={answers[step] === choice} onChange={() => setAnswers((current) => ({ ...current, [step]: choice }))} />
                     <span>{option}</span>
                   </label>
                 ))}
               </div>
             </fieldset>
-          ))}
+          </div>
           {error && <p className="test-error" role="alert">{error}</p>}
-          <button type="submit" className="button button-red" disabled={pending}>
-            {pending ? 'Проверяем…' : 'Проверить ответы'} <Arrow />
-          </button>
+          <div className="quiz-actions">
+            {step > 0 && (
+              <button type="button" className="button button-outline" disabled={pending} onClick={() => {
+                setError('')
+                setStep(step - 1)
+              }}><Arrow direction="left" /> Назад</button>
+            )}
+            <button type="submit" className="button button-red" disabled={pending}>
+              {pending ? 'Проверяем…' : isLast ? 'Проверить ответы' : 'Дальше'}
+              {pending ? <span className="test-spinner" aria-hidden="true" /> : <Arrow />}
+            </button>
+          </div>
         </form>
       )}
     </div>
   )
 }
 
-function RewardCode({ reward }: { reward: Reward }) {
-  const [copyStatus, setCopyStatus] = useState('')
+function RewardCode({ reward, issued }: { reward: Reward; issued: boolean }) {
+  const [copyStatus, setCopyStatus] = useState<'idle' | 'pending' | 'copied' | 'error'>('idle')
 
   async function copy() {
+    setCopyStatus('pending')
     try {
       await navigator.clipboard.writeText(reward.code)
-      setCopyStatus('Код скопирован')
+      setCopyStatus('copied')
     } catch {
-      setCopyStatus('Выделите код и скопируйте его')
+      setCopyStatus('error')
     }
   }
 
   return (
-    <div className="reward-code">
-      <p className="micro">{reward.redeemed ? 'Промокод использован' : `Ваш промокод на скидку ${reward.percent}%`}</p>
+    <section className={`reward-code${reward.redeemed ? ' reward-code--redeemed' : ''}`} aria-label="Награда">
+      <p className="micro" role="status">{reward.redeemed ? 'Промокод использован' : issued ? 'Все тесты пройдены' : 'Ваш промокод'}</p>
+      {!reward.redeemed && (
+        <p className={`reward-value${issued ? ' reward-value--issued' : ''}`}>
+          <span className="display">−{reward.percent}%</span><span className="sr-only"> скидка</span>
+        </p>
+      )}
       <strong>{reward.code}</strong>
-      {!reward.redeemed && <button className="button button-light" onClick={() => void copy()}>Скопировать код <Arrow /></button>}
-      {copyStatus && <p role="status">{copyStatus}</p>}
-    </div>
+      {!reward.redeemed && (
+        <>
+          <button type="button" className="button button-light" disabled={copyStatus === 'pending'} onClick={() => void copy()}>
+            {copyStatus === 'copied' ? 'Скопировано' : 'Скопировать код'} <Arrow />
+          </button>
+          <span className="sr-only" role="status">{copyStatus === 'copied' ? 'Код скопирован' : ''}</span>
+          {copyStatus === 'error' && <p role="alert">Выделите код и скопируйте его вручную.</p>}
+        </>
+      )}
+    </section>
   )
 }
 
@@ -186,12 +238,14 @@ function TestPage({ token }: { token: string }) {
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [active, setActive] = useState<string | null>(null)
+  const [answerPending, setAnswerPending] = useState(false)
+  const [issued, setIssued] = useState(false)
   const quiz = session?.unlocked ? session.quizzes.find(({ id }) => id === active) : undefined
 
   useEffect(() => {
     document.title = 'Тесты с бирки — ТРЕТЬЯ ФОРМА'
     if (token && !demo && window.location.hash) {
-      history.replaceState(history.state, '', window.location.pathname)
+      history.replaceState(history.state, '', window.location.pathname + window.location.search)
     }
   }, [demo, token])
 
@@ -217,22 +271,23 @@ function TestPage({ token }: { token: string }) {
         <div className="wrap">
           <Link to="/learn" className="text-link article-back"><Arrow direction="left" /> В журнал</Link>
           <div className="tests-heading">
-            <div>
-              <p className="micro">{demo ? 'Демо по QR-коду' : 'Доступ по QR-коду с мерча'}</p>
-              <h1 className="display" id="tests-title">Тесты<br />с бирки<span>.</span></h1>
-            </div>
-            {!demo && <div className="pass-value display" aria-hidden="true">−10<span>%</span></div>}
+            <p className="micro">{demo ? 'FORM ACCESS / ДЕМО' : 'FORM ACCESS'}</p>
+            <h1 className="display" id="tests-title">Тесты с бирки<span>.</span></h1>
           </div>
           {error && (
             <div className="locked-message">
               <p role="alert">{error}</p>
               <button type="button" className="button button-outline" onClick={() => {
                 setError('')
-                setAttempt(attempt + 1)
+                setAttempt((current) => current + 1)
               }}>Повторить <Arrow /></button>
             </div>
           )}
-          {!error && !session && <p className="locked-message" role="status">Проверяем доступ…</p>}
+          {!error && !session && (
+            <div className="locked-message test-access-pending" role="status">
+              <p>Проверяем доступ…</p><span className="test-spinner" aria-hidden="true" />
+            </div>
+          )}
           {!error && session && !session.unlocked && (
             <div className="locked-message">
               <h2>Откройте QR-код на бирке</h2>
@@ -241,36 +296,58 @@ function TestPage({ token }: { token: string }) {
             </div>
           )}
           {session?.unlocked && (
-            <>
-              {demo && <p>Прогресс сохраняется в этом браузере. В демо промокод не выдаётся.</p>}
-              <div className="test-progress">
-                <p role="status">Пройдено {session.passed.length} из {session.quizzes.length} тестов</p>
-                <progress aria-label="Прогресс тестов" value={session.passed.length} max={session.quizzes.length} />
+            <div className="test-workspace">
+              <div>
+                <div className="test-progress">
+                  <p role="status">Пройдено {session.passed.length} из {session.quizzes.length} тестов</p>
+                  <TestProgress label="Пройдено тестов" completed={session.passed.length} total={session.quizzes.length} />
+                </div>
+                <ul className="test-picker" aria-label="Выберите тест">
+                  {session.quizzes.map((item, index) => (
+                    <li key={item.id}>
+                      <button type="button" aria-pressed={item.id === active} disabled={answerPending} onClick={() => setActive(item.id)}>
+                        <span className="micro">{String(index + 1).padStart(2, '0')}</span>
+                        <strong>{item.title}</strong>
+                        <span>{session.passed.includes(item.id) ? 'Пройден' : `Вопросов: ${item.questions.length}`}</span>
+                        <Arrow direction="diagonal" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {demo && <p className="test-demo-note">Прогресс сохраняется в этом браузере. Демо проходит без промокода.</p>}
               </div>
-              {session.reward && <RewardCode reward={session.reward} key={session.reward.code} />}
-              <ul className="test-picker" aria-label="Выберите тест">
-                {session.quizzes.map((item, index) => (
-                  <li key={item.id}>
-                    <button type="button" aria-pressed={item.id === active} onClick={() => setActive(item.id)}>
-                      <span className="micro">0{index + 1}</span>
-                      <strong>{item.title}</strong>
-                      <span>{session.passed.includes(item.id) ? 'Пройден' : `${item.questions.length} вопроса`}</span>
-                      <Arrow direction="diagonal" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              {quiz && (
-                <QuizForm
-                  key={quiz.id}
-                  quiz={quiz}
-                  onSubmit={(answers) => demo
-                    ? submitDemo(session, quiz.id, answers)
-                    : learningRequest<Result>('answer', { quizId: quiz.id, answers })}
-                  onResult={setSession}
-                />
-              )}
-            </>
+              <div className="test-workspace-content">
+                {quiz && (
+                  <QuizForm
+                    key={quiz.id}
+                    quiz={quiz}
+                    onSubmit={(answers) => demo
+                      ? submitDemo(session, quiz.id, answers)
+                      : learningRequest<Result>('answer', { quizId: quiz.id, answers })}
+                    onResult={(result) => {
+                      if (result.reward && !session.reward) setIssued(true)
+                      setSession(result)
+                    }}
+                    onPending={setAnswerPending}
+                  />
+                )}
+                {!quiz && !session.reward && (
+                  <section className="test-open">
+                    <svg viewBox="0 0 64 64" className="test-check" fill="none" stroke="currentColor" aria-hidden="true">
+                      <circle cx="32" cy="32" r="31" />
+                      <path d="M17 33l10 10 20-21" pathLength="1" />
+                    </svg>
+                    <h2 className="display">Доступ открыт</h2>
+                    <p>{demo ? 'Выберите тест и проверьте свои знания о рубле.' : 'Пройдите три теста без ошибок, чтобы получить одноразовый промокод.'}</p>
+                    <button type="button" className="button button-red" onClick={() => {
+                      const next = session.quizzes.find(({ id }) => !session.passed.includes(id)) ?? session.quizzes[0]
+                      if (next) setActive(next.id)
+                    }}>Начать тест <Arrow /></button>
+                  </section>
+                )}
+                {session.reward && <RewardCode reward={session.reward} issued={issued} key={session.reward.code} />}
+              </div>
+            </div>
           )}
         </div>
       </section>

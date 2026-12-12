@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { Link } from 'react-router-dom'
 import { Arrow, Wordmark } from '../components/Interface'
@@ -12,12 +11,6 @@ export function JournalShell({ children, mainRef, initial = 'warm' }: {
   initial?: Tone
 }) {
   const tone = useReadingTone(mainRef, initial)
-
-  useEffect(() => {
-    const id = window.location.hash.slice(1)
-    if (!id) return
-    document.getElementById(id)?.scrollIntoView({ behavior: 'instant' })
-  }, [])
 
   return (
     <div className="journal">

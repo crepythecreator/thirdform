@@ -18,7 +18,12 @@ export function Arrow({ direction = 'right', ...props }: SVGProps<SVGSVGElement>
 }
 
 export function Wordmark() {
-  return <span className="wordmark" aria-label="Третья форма">Т<span>/</span>Ф</span>
+  return (
+    <span className="wordmark">
+      <span className="wordmark-slash" aria-hidden="true">/</span>
+      <span>Третья<br />форма</span>
+    </span>
+  )
 }
 
 export function RubleMark({ animate = false }: { animate?: boolean }) {
@@ -28,8 +33,4 @@ export function RubleMark({ animate = false }: { animate?: boolean }) {
       {animate && <path className="ruble-pixels" fill="currentColor" d="M76 63h7v7h-7zM84 72h6v6h-6zM72 78h5v5h-5z" />}
     </svg>
   )
-}
-
-export function SectionLabel({ children }: { children: string }) {
-  return <p className="section-label micro"><span>[</span> {children} <span>]</span></p>
 }

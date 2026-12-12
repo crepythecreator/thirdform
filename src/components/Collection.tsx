@@ -1,49 +1,92 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { merch, merchImage, priceLabel, productUrl } from '../merch'
+import { motion, reducedMotion } from '../motionTokens'
 import { Arrow } from './Interface'
 
+type Mode = 'lookbook' | 'index'
+const storageKey = 'third-form-catalog-layout'
+const frontSizes = [[554, 650], [537, 655], [458, 718], [528, 388]]
+const modes = [{ id: 'lookbook', name: 'Lookbook' }, { id: 'index', name: 'Index' }] as const
+
+function preferredMode(): Mode {
+  try { return sessionStorage.getItem(storageKey) === 'index' ? 'index' : 'lookbook' } catch { return 'lookbook' }
+}
+
 export default function Collection() {
-  const [preview, setPreview] = useState(0)
-  const featured = merch[preview]
+  const navigate = useNavigate()
+  const [mode, setMode] = useState<Mode>(preferredMode)
+  const grid = useRef<HTMLUListElement>(null)
+  const firstRender = useRef(true)
+  const view = mode === 'lookbook' ? 'look' : 'front'
+
+  useLayoutEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false
+      return
+    }
+    if (reducedMotion()) return
+    const reveal = grid.current?.animate([{ opacity: .66 }, { opacity: 1 }], {
+      duration: motion.transition,
+      easing: motion.ease,
+    })
+    return () => reveal?.cancel()
+  }, [mode])
+
+  function changeMode(value: Mode) {
+    if (value === mode) return
+    try { sessionStorage.setItem(storageKey, value) } catch { /* browser storage is optional */ }
+    setMode(value)
+  }
 
   return (
-    <section id="drop" className="screen drop drop-editorial" aria-labelledby="drop-title">
-      <div className="wrap screen-wrap">
-        <div className="drop-copy">
-          <div className="drop-heading">
-            <p className="micro drop-kicker"><span aria-hidden="true">/</span> DROP 001 · ЦИФРОВОЙ РУБЛЬ</p>
-            <h2 id="drop-title" className="display section-title" data-reveal>Вне<br />{' '}материи.</h2>
+    <section id="drop" className="chapter catalog" data-tone="light" data-mode={mode} tabIndex={-1} aria-labelledby="drop-title">
+      <div className="wrap">
+        <div className="catalog-lead">
+          <div>
+            <p className="micro chapter-kicker">03 / Коллекция</p>
+            <h2 className="display section-title" id="drop-title">Четыре<br />объекта.</h2>
           </div>
-          <ul className="merch-index" aria-label="Изделия коллекции">
-            {merch.map((product, index) => (
-              <li key={product.slug}>
-                <Link
-                  to={productUrl(product)}
-                  className="merch-link"
-                  data-preview={preview === index}
-                  onPointerEnter={(event) => {
-                    if (event.pointerType === 'mouse') setPreview(index)
-                  }}
-                  onFocus={() => setPreview(index)}
-                >
-                  <span className="merch-thumb">
-                    <img src={merchImage(product, 'thumb')} alt="" loading="lazy" decoding="async" />
-                  </span>
-                  <span className="merch-number micro">0{index + 1}</span>
-                  <span className="merch-name">{product.name}<span>{product.type}</span></span>
-                  <span className="merch-price" aria-label={`Ориентировочная цена ${priceLabel(product.price)}`}>{priceLabel(product.price)}</span>
-                  <Arrow direction="diagonal" />
-                </Link>
-              </li>
+          <div className="catalog-switch" data-mode={mode} role="group" aria-label="Вид каталога">
+            {modes.map(({ id, name }) => (
+              <button type="button" key={id} onClick={() => changeMode(id)} aria-pressed={mode === id}>{name}</button>
             ))}
-          </ul>
-          <p className="merch-price-note">Цены ориентировочные</p>
+          </div>
         </div>
-        <Link className="drop-feature" to={productUrl(featured)} aria-label={`Смотреть ${featured.name}`}>
-          <img key={featured.slug} src={merchImage(featured, 'look')} alt={featured.lookAlt} loading="lazy" decoding="async" />
-          <span className="drop-feature-arrow"><Arrow direction="diagonal" /></span>
-        </Link>
+        <ul className="catalog-grid" ref={grid}>
+          {merch.map((product, index) => (
+            <li className="catalog-item" key={product.slug}>
+              <Link to={productUrl(product)} data-route-focus={product.slug} className="catalog-link" onClick={(event) => {
+                if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+                event.preventDefault()
+                navigate(productUrl(product), {
+                  state: {
+                    sharedProduct: product.slug,
+                    sharedView: view,
+                    catalogIndex: window.history.state?.idx ?? 0,
+                    catalogScroll: window.scrollY,
+                    cardTop: event.currentTarget.getBoundingClientRect().top,
+                  },
+                })
+              }}>
+                <div className="catalog-photo">
+                  <img className="catalog-look" data-route-image={view === 'look' ? product.slug : undefined} data-route-view="look" aria-hidden={view !== 'look'} src={merchImage(product, 'look')} width="1122" height="1402" alt={product.lookAlt} decoding="async" fetchPriority="low" />
+                  <img className="catalog-front" data-route-image={view === 'front' ? product.slug : undefined} data-route-view="front" aria-hidden={view !== 'front'} src={merchImage(product, 'front')} width={frontSizes[index][0]} height={frontSizes[index][1]} alt={product.frontAlt} decoding="async" fetchPriority="low" />
+                  <span className="micro catalog-object" aria-hidden="true">OBJECT_0{index + 1}</span>
+                </div>
+                <div className="catalog-item-meta">
+                  <div>
+                    <span className="micro catalog-type">{product.type}</span>
+                    <h3>{product.name}</h3>
+                    <p className="catalog-price">{priceLabel(product.price)}</p>
+                  </div>
+                  <Arrow direction="diagonal" />
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <p className="catalog-note">Цены ориентировочные.</p>
       </div>
     </section>
   )

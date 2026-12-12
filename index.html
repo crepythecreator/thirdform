@@ -2,7 +2,7 @@
 <html lang="ru" data-type="product">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#111111" />
     <meta name="page-type" content="product" />
     <meta name="site-kind" content="other" />
@@ -11,10 +11,119 @@
     <meta property="og:description" content="Независимый бренд из Нижнего Новгорода. Мода, дизайн и финансовая культура." />
     <meta property="og:image" content="/images/merch/campaign.webp" />
     <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+    <script>
+      if (location.pathname === '/' && !location.hash) {
+        const campaign = document.createElement('link')
+        campaign.rel = 'preload'
+        campaign.as = 'image'
+        campaign.href = '/images/merch/campaign.webp'
+        campaign.fetchPriority = 'high'
+        document.head.append(campaign)
+      }
+      try {
+        if (sessionStorage.getItem('third-form-visited')) document.documentElement.dataset.returning = ''
+      } catch {}
+      const startupTimer = setTimeout(() => {
+        const loader = document.getElementById('route-loader')
+        if (loader) loader.dataset.state = 'failed'
+      }, 4000)
+      addEventListener('third-form-ready', () => {
+        clearTimeout(startupTimer)
+        try { sessionStorage.setItem('third-form-visited', '1') } catch {}
+      }, { once: true })
+    </script>
+    <style>
+      html { background-color: #111; }
+      #route-loader {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        pointer-events: none;
+        background: #111;
+        color: #fff;
+        visibility: visible;
+      }
+      #route-loader[data-state="revealed"] {
+        opacity: 0;
+        visibility: hidden;
+        transform: translateY(-100%);
+        transition: transform 900ms cubic-bezier(.65, 0, .25, 1), opacity 120ms 780ms, visibility 0s 900ms;
+      }
+      #route-loader[data-state="failed"] { visibility: hidden; }
+      #startup-error { display: none; }
+      #route-loader[data-state="failed"] ~ #root:empty + #startup-error {
+        display: grid;
+        min-height: 100dvh;
+        place-content: center;
+        justify-items: center;
+        gap: 1rem;
+        padding: 1.5rem;
+        background: #111;
+        color: #fff;
+        font: 1rem system-ui, sans-serif;
+        text-align: center;
+      }
+      html[data-returning] #route-loader[data-state="revealed"] {
+        transform: none;
+        transition: opacity 120ms, visibility 0s 120ms;
+      }
+      .route-loader-mark {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 96px;
+        height: 96px;
+        border: 1px solid #6c272a;
+        border-radius: 50%;
+        perspective: 180px;
+        animation: route-mark-in 180ms ease-out both;
+      }
+      .route-loader-mark::after {
+        content: "";
+        position: absolute;
+        inset: -1px;
+        border: 1px solid transparent;
+        border-top-color: #e4676b;
+        border-radius: 50%;
+        animation: route-ring-turn 850ms linear infinite;
+      }
+      .route-loader-mark svg {
+        width: 53px;
+        height: 53px;
+        fill: currentColor;
+        stroke: currentColor;
+        stroke-width: 1;
+        animation: route-ruble-turn 1s linear infinite;
+      }
+      #route-loader[data-state="revealed"] .route-loader-mark svg { fill: transparent; transition: fill 200ms; }
+      #route-loader[data-state="failed"] .route-loader-mark > *, #route-loader[data-state="failed"] .route-loader-mark::after { animation: none; }
+      @keyframes route-mark-in { from { opacity: 0; } }
+      @keyframes route-ruble-turn { to { transform: rotateY(360deg); } }
+      @keyframes route-ring-turn { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) {
+        #route-loader[data-state="revealed"] { transform: none; transition: opacity 100ms, visibility 0s 100ms; }
+        .route-loader-mark, .route-loader-mark svg, .route-loader-mark::after { animation: none; }
+      }
+    </style>
     <title>ТРЕТЬЯ ФОРМА — Вне материи</title>
   </head>
   <body>
+    <div id="route-loader" data-state="covered" role="status" aria-label="Загрузка страницы">
+      <div class="route-loader-mark">
+        <svg viewBox="0 0 96 96" fill="currentColor" aria-hidden="true">
+          <path fill-rule="evenodd" d="M16 8h36c20 0 32 10 32 26S72 59 52 59H32v8h33v10H32v12H16V77H5V67h11v-8H5V47h11zm16 13v26h20c10 0 16-5 16-13s-6-13-16-13z" />
+        </svg>
+      </div>
+    </div>
+    <noscript><style>#route-loader { display: none; }</style>Для просмотра сайта включите JavaScript.</noscript>
     <div id="root"></div>
+    <div id="startup-error" role="alert">
+      <p>Не удалось загрузить сайт.</p>
+      <a href="">Попробовать снова</a>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

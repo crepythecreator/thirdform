@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import type { RefObject } from 'react'
 import { toneColors } from '../merch'
 import type { PageTone as Tone } from '../merch'
@@ -21,21 +21,50 @@ export default function PageTone({ tone }: { tone: Tone }) {
   return <div className="viewport-color" aria-hidden="true" />
 }
 
-export function useReadingTone(main: RefObject<HTMLElement | null>, initial: Tone) {
-  const [tone, setTone] = useState(initial)
+export function useReadingSection(main: RefObject<HTMLElement | null>, active = true) {
+  const [section, setSection] = useState<HTMLElement | null>(null)
 
-  useEffect(() => {
-    const observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue
-        const value = (entry.target as HTMLElement).dataset.tone
-        if (value && Object.hasOwn(toneColors, value)) setTone(value as Tone)
+  useLayoutEffect(() => {
+    if (!active) return
+    const sections = Array.from(main.current?.querySelectorAll<HTMLElement>('[data-tone]') ?? [])
+    if (!sections.length) return
+    let frame = 0
+
+    function measure() {
+      frame = 0
+      const viewport = window.visualViewport
+      const line = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) * .19
+      let visible = sections[0]
+      for (const candidate of sections) {
+        if (candidate.getBoundingClientRect().top > line) break
+        visible = candidate
       }
-    }, { rootMargin: '-24% 0px -75% 0px' })
+      setSection(visible)
+    }
 
-    main.current?.querySelectorAll('[data-tone]').forEach((section) => observer.observe(section))
-    return () => observer.disconnect()
-  }, [main])
+    function requestMeasure() {
+      if (!frame) frame = requestAnimationFrame(measure)
+    }
 
-  return tone
+    const layout = new ResizeObserver(requestMeasure)
+    if (main.current) layout.observe(main.current)
+    measure()
+    window.addEventListener('scroll', requestMeasure, { passive: true })
+    window.addEventListener('resize', requestMeasure, { passive: true })
+    window.visualViewport?.addEventListener('resize', requestMeasure, { passive: true })
+    return () => {
+      layout.disconnect()
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', requestMeasure)
+      window.removeEventListener('resize', requestMeasure)
+      window.visualViewport?.removeEventListener('resize', requestMeasure)
+    }
+  }, [active, main])
+
+  return section
+}
+
+export function useReadingTone(main: RefObject<HTMLElement | null>, initial: Tone) {
+  const value = useReadingSection(main)?.dataset.tone
+  return value && Object.hasOwn(toneColors, value) ? value as Tone : initial
 }

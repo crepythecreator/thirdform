@@ -36,13 +36,26 @@ async function serve(request, response) {
     return
   }
 
-  response.writeHead(200, {
+  const publicImage = pathname.startsWith('/images/') && contentType.startsWith('image/')
+  const cacheControl = pathname.startsWith('/assets/')
+    ? 'public, max-age=31536000, immutable'
+    : publicImage ? 'public, max-age=3600' : 'no-cache'
+  const headers = {
     'Content-Type': contentType,
-    'Content-Length': info.size,
-    'Cache-Control': pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+    'Cache-Control': cacheControl,
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'X-Content-Type-Options': 'nosniff',
-  })
+  }
+  if (publicImage) {
+    const etag = `W/"${info.size.toString(16)}-${Math.round(info.mtimeMs).toString(16)}"`
+    headers.ETag = etag
+    if (request.headers['if-none-match']?.split(',').some((tag) => tag.trim() === etag || tag.trim() === '*')) {
+      response.writeHead(304, headers).end()
+      return
+    }
+  }
+
+  response.writeHead(200, { ...headers, 'Content-Length': info.size })
   if (request.method === 'HEAD') {
     response.end()
     return

@@ -1,46 +1,43 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import PageTransition from './components/PageTransition'
 import '@fontsource-variable/manrope'
 import '@fontsource-variable/unbounded'
 import './styles.css'
 import './pages/editorial.css'
 import Home from './pages/Home'
 
-const Learn = lazy(() => import('./pages/Learn'))
-const Article = lazy(() => import('./pages/Article'))
-const LearningTests = lazy(() => import('./pages/LearningTests'))
-const Product = lazy(() => import('./pages/Product'))
+const loadJournal = () => import('./pages/Learn')
+const loadArticle = () => import('./pages/Article')
+const loadTests = () => import('./pages/LearningTests')
+const loadProduct = () => import('./pages/Product')
+const Learn = lazy(loadJournal)
+const Article = lazy(loadArticle)
+const LearningTests = lazy(loadTests)
+const Product = lazy(loadProduct)
 
-function RouteEffects() {
-  const { pathname, hash } = useLocation()
-  const navigationType = useNavigationType()
-
-  useEffect(() => {
-    if (pathname === '/') document.title = 'ТРЕТЬЯ ФОРМА — Вне материи'
-    if (pathname === '/learn') document.title = 'Журнал о цифровом рубле — ТРЕТЬЯ ФОРМА'
-
-    if (navigationType !== 'POP' && !hash) {
-      window.scrollTo({ top: 0, behavior: 'instant' })
-    }
-  }, [pathname, hash, navigationType])
-
-  return null
+function preparePage(pathname: string) {
+  const path = pathname.replace(/\/$/, '')
+  if (path === '/learn') return loadJournal()
+  if (path === '/learn/tests' || path === '/learn/scan') return loadTests()
+  if (path.startsWith('/learn/')) return loadArticle()
+  if (path.startsWith('/product/')) return loadProduct()
 }
 
 createRoot(document.getElementById('root')!).render(
-  <BrowserRouter>
-    <RouteEffects />
-    <Suspense fallback={<div className="route-loading" role="status">Загрузка…</div>}>
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/learn" element={<Learn />} />
-        <Route path="/learn/tests" element={<LearningTests key="tests" />} />
-        <Route path="/learn/scan" element={<LearningTests key="scan" fromScan />} />
-        <Route path="/learn/:slug" element={<Article />} />
-        <Route path="/product/:slug" element={<Product />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </Suspense>
+  <BrowserRouter useTransitions={false}>
+    <PageTransition preparePage={preparePage} renderHome={(active) => <Home active={active} />}>
+      {({ location }) => (
+        <Routes location={location}>
+          <Route path="/learn" element={<Learn />} />
+          <Route path="/learn/tests" element={<LearningTests key="tests" />} />
+          <Route path="/learn/scan" element={<LearningTests key="scan" fromScan />} />
+          <Route path="/learn/:slug" element={<Article />} />
+          <Route path="/product/:slug" element={<Product />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      )}
+    </PageTransition>
   </BrowserRouter>,
 )
