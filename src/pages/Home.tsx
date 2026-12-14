@@ -20,18 +20,22 @@ const chapters = [
   ['scan', 'Доступ по QR'],
 ] as const
 
-function Header({ current, tone }: { current: string; tone: Tone }) {
+function Header({ current, tone, active }: { current: string; tone: Tone; active: boolean }) {
   const menu = useRef<HTMLDialogElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
 
   const closeMenu = () => dismissDialog(menu.current)
+  useEffect(() => {
+    if (!active && menu.current?.open) menu.current.close()
+  }, [active])
 
   return (
     <header className={`site-header home-header header--${tone}`}>
       <nav className="wrap header-inner" aria-label="Основная навигация">
         <a href="#intro" className="brand-link" aria-label="Третья форма, начало страницы"><Wordmark /></a>
-        <a href="#drop" className="header-catalog" aria-current={current === 'drop' ? 'location' : undefined}>Каталог <Arrow direction="diagonal" /></a>
-        <Link className="home-journal-link text-link" to="/learn">Журнал <Arrow direction="diagonal" /></Link>
+        <a href="#drop" className="header-catalog" aria-current={current === 'drop' ? 'location' : undefined}>Коллекция <Arrow direction="diagonal" /></a>
+        <Link className="home-journal-link text-link" to="/learn">FORM LAB</Link>
+        <Link className="home-id-link text-link" to="/form-id">FORM ID</Link>
         <button className="home-menu-button" type="button" ref={trigger} aria-haspopup="dialog" aria-controls="primary-navigation" onClick={() => menu.current?.showModal()}>
           Меню <span aria-hidden="true">+</span>
         </button>
@@ -62,6 +66,8 @@ function Header({ current, tone }: { current: string; tone: Tone }) {
                 }}><span className="micro">0{index + 1}</span> {name} <Arrow direction="diagonal" /></a>
               </li>
             ))}
+            <li><Link to="/learn" onClick={closeMenu}>FORM LAB <Arrow direction="diagonal" /></Link></li>
+            <li><Link to="/form-id" onClick={closeMenu}>FORM ID <Arrow direction="diagonal" /></Link></li>
           </ul>
         </div>
       </dialog>
@@ -132,7 +138,7 @@ function JournalChapter() {
           <p className="micro chapter-kicker">05 / Открытый журнал</p>
           <h2 className="display section-title" id="home-journal-title">Три формы денег.</h2>
           <p>Как устроен цифровой рубль, что у него общего с наличными и откуда берутся мифы.</p>
-          <Link className="button button-red" to="/learn">Все восемь статей <Arrow direction="diagonal" /></Link>
+          <Link className="button button-red" to="/learn">Открыть FORM LAB <Arrow direction="diagonal" /></Link>
         </div>
         <Link className="home-journal-feature" to="/learn/tri-formy-rublya">
           <div className="home-journal-image">
@@ -174,7 +180,7 @@ export default function Home({ active }: { active: boolean }) {
     <>
       <a className="skip-link" href="#main-content">К содержанию</a>
       {active && <PageTone tone={tone} />}
-      <Header current={current} tone={tone} />
+      <Header current={current} tone={tone} active={active} />
       <main id="main-content" ref={mainRef} className="home" tabIndex={-1}>
         <Intro animate={introMotion} />
         <Manifesto />

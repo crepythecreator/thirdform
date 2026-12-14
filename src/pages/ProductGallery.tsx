@@ -4,26 +4,26 @@ import { photoBounds } from '../components/photoBounds'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, PointerEvent, TouchEvent } from 'react'
 import { Arrow } from '../components/Interface'
-import { merchImage } from '../merch'
+import { merchImage, productCutoutSizes } from '../merch'
 import type { MerchItem } from '../merch'
 
 const lookSize = [1122, 1402] as const
 
 export const productImageSizes = {
   'bez-tela': {
-    front: [554, 650], back: [552, 650], look: lookSize, thumb: [392, 460],
+    ...productCutoutSizes['bez-tela'], look: lookSize,
     details: [[176, 186], [176, 186], [176, 186], [176, 186]],
   },
   hranilishche: {
-    front: [537, 655], back: [585, 736], look: lookSize, thumb: [377, 460],
+    ...productCutoutSizes.hranilishche, look: lookSize,
     details: [[178, 200], [174, 200], [176, 200], [175, 200]],
   },
   ravenstvo: {
-    front: [458, 718], back: [452, 726], look: lookSize, thumb: [293, 460],
+    ...productCutoutSizes.ravenstvo, look: lookSize,
     details: [[176, 185], [175, 185], [176, 185], [175, 185]],
   },
   'ne-kripta': {
-    front: [528, 388], back: [524, 388], look: lookSize, thumb: [400, 294],
+    ...productCutoutSizes['ne-kripta'], look: lookSize,
     details: [[189, 174], [183, 174], [176, 174], [183, 174]],
   },
 } as const
@@ -215,11 +215,11 @@ export default function ProductGallery({ product, initialView }: {
             })}
           </div>
         </div>
-        <button ref={zoomButton} type="button" className="piece-gallery-zoom" aria-haspopup="dialog" aria-label="Увеличить фото" aria-disabled={failedImages.includes(view.key)} onClick={openZoom}>
+        <button ref={zoomButton} type="button" className="piece-gallery-zoom" data-flight-reveal aria-haspopup="dialog" aria-label="Увеличить фото" aria-disabled={failedImages.includes(view.key)} onClick={openZoom}>
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5m-9.5-12v5M8 10.5h5" /></svg>
         </button>
       </div>
-      <div className="angle-controls" role="group" aria-label="Ракурс изделия">
+      <div className="angle-controls" data-flight-reveal role="group" aria-label="Ракурс изделия">
         <button type="button" className="angle-arrow" aria-label="Предыдущее фото" aria-disabled={selected === 0} onClick={() => choose(selected - 1)}><Arrow direction="left" /></button>
         {views.map((angle, index) => {
           const thumbnail = angle.key === 'front' ? 'thumb' : angle.key

@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { createLearningHandler } from './server/learning.mjs'
+import { mountNestApi } from './server/nest-app.mjs'
 
 export default defineConfig({
   server: {
@@ -14,12 +14,8 @@ export default defineConfig({
     tailwindcss(),
     {
       name: 'learning-api',
-      configureServer(server) {
-        server.middlewares.use(createLearningHandler())
-      },
-      configurePreviewServer(server) {
-        server.middlewares.use(createLearningHandler())
-      },
+      configureServer: mountNestApi,
+      configurePreviewServer: mountNestApi,
     },
   ],
 })

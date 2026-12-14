@@ -1,0 +1,101 @@
+.owner-area {
+  --owner-line: rgb(255 255 255 / .35);
+  --owner-text: #f9efed;
+  --owner-ease: cubic-bezier(.22, 1, .36, 1);
+  min-height: calc(100svh - var(--header));
+  background: #49090d;
+  color: #fff;
+  padding: clamp(18px, 3vw, 39px) 0 clamp(58px, 8vw, 105px);
+}
+.owner-top { display: flex; align-items: center; justify-content: space-between; gap: 8px 18px; flex-wrap: wrap; border-bottom: 1px solid var(--owner-line); }
+.owner-kicker { color: #ffb9b9; margin: clamp(20px, 3vw, 40px) 0 10px; }
+.owner-title { font-size: clamp(2.25rem, 7.1vw, 6.1rem); line-height: .96; letter-spacing: -.075em; overflow-wrap: anywhere; }
+.owner-lede { color: var(--owner-text); max-width: 62ch; margin-top: 15px; }
+.owner-content { margin-top: clamp(17px, 3vw, 38px); }
+.owner-panel, .owner-form { max-width: 630px; border: 1px solid var(--owner-line); padding: clamp(13px, 3.2vw, 36px); }
+.owner-panel h2, .owner-requirements h2 { font-size: clamp(1.35rem, 3vw, 2.8rem); margin-bottom: 10px; }
+.owner-panel > p { margin-bottom: 15px; }
+.owner-form { display: grid; align-items: start; gap: 7px; }
+.owner-form .button { margin-top: 9px; justify-self: start; }
+.owner-form input, .owner-code-row input {
+  display: block; min-height: 48px; min-width: 0; width: 100%; color: #fff; background: #30060a;
+  border: 1px solid #d88f91; padding: 6px 10px; font-size: 1rem; transition: border-color 120ms var(--owner-ease);
+}
+.owner-form input:focus-visible, .owner-code-row input:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.owner-form p { max-width: 62ch; overflow-wrap: anywhere; color: var(--owner-text); }
+.owner-area button:disabled { opacity: .63; cursor: default; }
+.owner-error { font-weight: 720; color: #fff0ef; border-inline-start: 2px solid #ff989a; padding-inline-start: 8px; animation: owner-feedback 150ms var(--owner-ease) both; }
+@keyframes owner-feedback { from { opacity: .55; } }
+
+.owner-tabs { border-bottom: 1px solid var(--owner-line); display: flex; flex-wrap: wrap; gap: 3px 14px; margin-bottom: 15px; }
+.owner-tabs button { position: relative; min-height: 44px; display: inline-flex; gap: 7px; align-items: center; padding-inline: 5px; font-weight: 720; text-align: left; }
+.owner-tabs button::after { content: ''; position: absolute; inset: auto 0 -1px; height: 2px; background: #f8c3c2; transform-origin: left; transform: scaleX(0); transition: transform 240ms var(--owner-ease); }
+.owner-tabs button[aria-pressed="true"]::after, .owner-tabs button:hover::after { transform: scaleX(1); }
+.owner-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(8px, 1.8vw, 22px); }
+.owner-list > :is(a, button) { display: block; text-align: left; min-width: 0; }
+.owner-list > :is(a, button):is(:hover, :focus-visible) .owner-card { border-color: #e58b90; }
+.owner-card { min-width: 0; border: 1px solid #bfc1c4; background: #f4f3ef; color: #111; display: grid; align-content: start; height: 100%; padding: clamp(7px, 1.4vw, 17px); transition: border-color 150ms; }
+.owner-card-line { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1px 5px; font-size: .68rem; font-weight: 780; }
+.owner-card-image { margin-block: 6px; background: #fff; aspect-ratio: 1; }
+.owner-card-image img, .owner-passport-photo img { width: 100%; height: 100%; object-fit: contain; transform-origin: top left; }
+.owner-card-end { border-top: 1px solid #bfc1c4; padding-top: 8px; }
+.owner-card-end h2 { font-size: clamp(.85rem, 1.7vw, 1.35rem); overflow-wrap: anywhere; }
+.owner-card-end time { display: block; font-size: .77rem; }
+
+.owner-passport-grid, .owner-passport-details, .owner-reward { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: clamp(14px, 4vw, 52px); }
+.owner-passport-grid { align-items: center; border: 1px solid var(--owner-line); padding: clamp(12px, 3vw, 33px); }
+.owner-passport-photo { display: grid; background: #fff; width: 100%; max-height: 475px; aspect-ratio: 1; position: relative; }
+.owner-passport-photo img { position: absolute; inset: 0; transform-origin: top left; }
+.owner-passport-identity h2 { font-size: clamp(1.9rem, 4.35vw, 4.2rem); line-height: 1; letter-spacing: -.065em; overflow-wrap: anywhere; margin-block: 7px 12px; }
+.owner-passport-identity p { margin-top: 9px; }
+.owner-passport-identity .button { margin-top: 14px; }
+.owner-serial { display: inline-block; font-size: clamp(1rem, 2.3vw, 1.57rem); color: #f5bfc2; letter-spacing: .035em; font-weight: 760; }
+.owner-activation-state { margin-bottom: 9px; font-weight: 740; }
+[data-activation] .owner-passport-grid { animation: owner-passport-in 780ms var(--owner-ease) both; }
+[data-activation] .owner-passport-photo { animation: owner-passport-in 610ms 120ms var(--owner-ease) both; }
+[data-activation] .owner-serial { animation: owner-feedback 540ms 200ms var(--owner-ease) both; }
+@keyframes owner-passport-in { from { opacity: .3; transform: translateY(8px); } }
+.owner-passport-details { margin-top: 22px; }
+.owner-passport-details h3 { font-size: clamp(1.1rem, 2.3vw, 1.9rem); margin-bottom: 7px; }
+.owner-history { border-top: 1px solid var(--owner-line); }
+.owner-history li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 3px 8px; border-bottom: 1px solid var(--owner-line); padding: 8px 0; min-height: 42px; }
+.owner-benefits { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 20px; }
+.owner-benefit { border: 1px solid var(--owner-line); display: grid; gap: 4px; min-height: 68px; padding: 7px; }
+.owner-benefit span { color: var(--owner-text); font-size: .82rem; display: inline-flex; align-items: center; gap: 5px; }
+
+.owner-note { display: grid; gap: 8px; border: 1px solid #e89293; background: #a62025; padding: clamp(12px, 4vw, 40px); position: relative; isolation: isolate; overflow: clip; }
+.owner-note::before { content: ''; position: absolute; inset: 12px; border: 1px solid rgb(255 255 255 / .34); z-index: -1; pointer-events: none; }
+.owner-note > strong { font-size: clamp(3rem, 9.5vw, 7.7rem); letter-spacing: -.085em; line-height: .95; padding-block: 8px; }
+.owner-note:has(.owner-code-row) { animation: owner-passport-in 700ms var(--owner-ease) both; }
+.owner-code-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.owner-code-row input { flex: 1 1 200px; font-variant-numeric: tabular-nums; }
+.owner-requirements .button { margin-top: 12px; }
+.owner-requirements > p { margin-top: 8px; }
+.owner-verification { margin-top: 8px; grid-column: 1 / -1; }
+.owner-quiz fieldset { display: grid; gap: 5px; padding: 8px 0; border: 0; min-width: 0; margin-bottom: 10px; }
+.owner-quiz legend { font-weight: 730; }
+.owner-quiz label { display: grid; grid-template-columns: 19px minmax(0, 1fr); align-items: center; min-height: 45px; gap: 8px; border: 1px solid var(--owner-line); padding: 5px 8px; }
+.owner-quiz label:has(input:checked) { background: #772126; border-color: #f8b4b8; }
+.owner-quiz input { accent-color: #a62025; }
+.owner-feedback { border-left: 2px solid #f8b4b8; padding: 8px 10px; background: #31080a; }
+.owner-feedback ul { margin-top: 5px; }
+.owner-archive-index { border-top: 1px solid #bfc1c4; margin-top: 28px; padding-top: 14px; }
+.owner-archive-index .owner-list { margin-top: 9px; }
+.owner-help { margin-top: 18px; max-width: 630px; border-top: 1px solid var(--owner-line); }
+.owner-help summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; font-weight: 720; }
+.owner-help p { color: var(--owner-text); }
+@media (max-width: 820px) {
+  .owner-list, .owner-benefits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .owner-passport-grid, .owner-passport-details, .owner-reward { grid-template-columns: minmax(0, 1fr); }
+  .owner-passport-photo { max-height: 410px; }
+}
+
+
+.owner-area[data-item] .owner-title { font-size: clamp(1.7rem, 3.8vw, 3rem); }
+.owner-form { color: #111; background: #f4f3ef; --owner-line: #bfc1c4; }
+.owner-form p { color: #433c3a; }
+.owner-form .owner-error { color: #81161b; border-color: #a62025; }
+.owner-form input { color: #111; background: #fff; border-color: #77716d; }
+.owner-form input:focus-visible { outline-color: #111; }
+.owner-form .button { background: #a62025; color: #fff; }
+.owner-form .owner-tabs button::after { background: #a62025; }

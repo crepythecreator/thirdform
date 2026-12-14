@@ -1,6 +1,7 @@
 {
   "framework": "vite",
   "headers": [
+    { "source": "/editor", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }] },
     {
       "source": "/images/:path*",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600" }]

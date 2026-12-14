@@ -9,14 +9,14 @@ const publicQuizzes = quizzes.map(({ id, title, article, items }) => ({
   questions: items.map(({ question, options }) => ({ question, options })),
 }))
 
-class HttpError extends Error {
+export class HttpError extends Error {
   constructor(status, message) {
     super(message)
     this.status = status
   }
 }
 
-function json(response, status, value) {
+export function json(response, status, value) {
   response.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
@@ -25,7 +25,7 @@ function json(response, status, value) {
   response.end(JSON.stringify(value))
 }
 
-async function body(request) {
+export async function body(request, maxBytes = 4096) {
   const type = request.headers['content-type']?.split(';')[0]
   if (type !== 'application/json') throw new HttpError(415, 'Ожидается JSON.')
   if (request.headers['sec-fetch-site'] === 'cross-site') throw new HttpError(403, 'Откройте страницу на сайте.')
@@ -34,7 +34,7 @@ async function body(request) {
   let length = 0
   for await (const chunk of request.iterator({ destroyOnReturn: false })) {
     length += chunk.length
-    if (length > 4096) {
+    if (length > maxBytes) {
       request.resume()
       throw new HttpError(413, 'Слишком большой запрос.')
     }
@@ -127,7 +127,7 @@ function submitQuiz(db, garmentId, quizId, answers) {
 export function createLearningHandler() {
   let db
 
-  return async (request, response, next) => {
+  const handle = async (request, response, next) => {
     const path = request.url?.split('?')[0]
     if (path !== '/api/learning' && !path?.startsWith('/api/learning/')) return next()
 
@@ -154,4 +154,9 @@ export function createLearningHandler() {
       return json(response, 500, { error: 'Сервис временно недоступен. Попробуйте ещё раз.' })
     }
   }
+  handle.close = () => {
+    db?.close()
+    db = undefined
+  }
+  return handle
 }

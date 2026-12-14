@@ -54,15 +54,19 @@ export function transaction(db, work) {
   }
 }
 
-export function redeemPromo(db, code, orderReference) {
+export function redeemPromo(db, code, orderReference, onRedeemed) {
   const row = db.prepare(`
     UPDATE promos
     SET redeemed_at = ?, order_reference = ?
     WHERE code = ? AND redeemed_at IS NULL
-    RETURNING redeemed_at, order_reference
+    RETURNING redeemed_at, order_reference, garment_id
   `).get(new Date().toISOString(), orderReference, code)
 
-  if (row) return { status: 'redeemed', percent: rewardPercent, ...row }
+  if (row) {
+    const { garment_id, ...receipt } = row
+    onRedeemed?.(garment_id)
+    return { status: 'redeemed', percent: rewardPercent, ...receipt }
+  }
   const previous = db.prepare('SELECT redeemed_at, order_reference FROM promos WHERE code = ?').get(code)
   if (previous?.order_reference === orderReference) {
     return { status: 'already_applied_to_order', percent: rewardPercent, ...previous }

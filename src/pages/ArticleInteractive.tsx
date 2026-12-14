@@ -2,7 +2,7 @@ import { useId, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { moneyForms } from '../content'
 
-export default function ArticleInteractive() {
+export default function ArticleInteractive({ amount = 500 }: { amount?: number }) {
   const id = useId()
   const tabs = useRef<HTMLButtonElement[]>([])
   const [active, setActive] = useState(0)
@@ -49,7 +49,7 @@ export default function ArticleInteractive() {
             onClick={() => setActive(index)}
             onKeyDown={(event) => onTabKey(event, index)}
           >
-            <span className="display" aria-hidden="true">500 ₽</span>
+            <span className="display" aria-hidden="true">{new Intl.NumberFormat('ru-RU').format(amount)} ₽</span>
             <span>{form.title}</span>
           </button>
         ))}

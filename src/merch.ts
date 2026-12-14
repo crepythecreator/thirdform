@@ -123,6 +123,13 @@ export const merch = [
 export type MerchItem = typeof merch[number]
 export const productUrl = (product: MerchItem) => `/product/${product.slug}`
 export const merchImage = (product: MerchItem, view: string) => `/images/merch/${product.slug}/${view}.webp`
+
+export const productCutoutSizes = {
+  'bez-tela': { front: [714, 736], back: [714, 736], thumb: [420, 433] },
+  ravenstvo: { front: [529, 736], back: [529, 736], thumb: [331, 460] },
+  hranilishche: { front: [689, 753], back: [689, 753], thumb: [420, 459] },
+  'ne-kripta': { front: [984, 736], back: [984, 736], thumb: [420, 314] },
+} as const
 const priceFormatter = new Intl.NumberFormat('ru-RU')
 export const priceLabel = (price: number) => `${priceFormatter.format(price)} ₽`
 

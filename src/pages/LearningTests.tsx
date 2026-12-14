@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { measure } from '../operations/measure'
 import { Arrow } from '../components/Interface'
 import { JournalShell } from './JournalShell'
 import { quizzes } from '../../shared/quizzes.mjs'
@@ -358,5 +359,7 @@ function TestPage({ token }: { token: string }) {
 export default function LearningTests({ fromScan = false }: { fromScan?: boolean }) {
   const { hash } = useLocation()
   const token = fromScan ? hash.slice(1) : ''
+  const hasLabelToken = /^[A-Za-z0-9_-]{43}$/.test(token)
+  useEffect(() => { if (hasLabelToken) measure('qr_open', 'label') }, [hasLabelToken])
   return <TestPage key={token} token={token} />
 }

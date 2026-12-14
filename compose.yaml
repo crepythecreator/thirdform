@@ -1,0 +1,23 @@
+name: ${COMPOSE_PROJECT_NAME:?Set a unique Compose project name per site}
+services:
+  frontend:
+    image: ${FRONTEND_IMAGE:-third-form/frontend:local}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${SITE_PORT:?Set a unique host port per site}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+  backend:
+    image: ${BACKEND_IMAGE:-third-form/backend:local}
+    restart: unless-stopped
+    environment:
+      FORM_OWNERS_MODE: ${FORM_OWNERS_MODE:-demo}
+      FORM_OWNER_ORIGIN: ${FORM_OWNER_ORIGIN:-}
+      FORM_OPERATIONS_MODE: ${FORM_OPERATIONS_MODE:-}
+      FORM_METRICS_RETENTION_DAYS: ${FORM_METRICS_RETENTION_DAYS:-}
+    volumes:
+      - site-data:/app/.data
+
+volumes:
+  site-data:

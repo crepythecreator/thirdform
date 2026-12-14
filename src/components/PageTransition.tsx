@@ -5,8 +5,21 @@ import { photoBounds } from './photoBounds'
 import { motion, reducedMotion } from '../motionTokens'
 
 type Page = { location: ReturnType<typeof useLocation>; navigationType: ReturnType<typeof useNavigationType> }
-type SharedState = { sharedProduct?: string; sharedView?: 'front' | 'look'; catalogScroll?: number; cardTop?: number }
-type ImageOrigin = { rect: DOMRect; src: string; bitmap: HTMLCanvasElement }
+type SharedState = {
+  sharedProduct?: string
+  sharedView?: 'front' | 'look'
+  sharedStory?: string
+  sharedModule?: string
+  catalogScroll?: number
+  cardTop?: number
+}
+type ImageOrigin = {
+  rect: DOMRect
+  src: string
+  bitmap: HTMLCanvasElement
+  frame?: { rect: DOMRect; color: string }
+  sectionColor?: string
+}
 type HistoryEntry = { top: number; focus?: string; cardTop?: number }
 
 class RouteErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -49,10 +62,84 @@ function captureImage(element?: HTMLImageElement): ImageOrigin | undefined {
   const context = bitmap.getContext('2d')
   if (!context) return
   context.drawImage(element, 0, 0, bitmap.width, bitmap.height)
-  return { rect, src, bitmap }
+  const frame = photoFrame(element)
+  const section = photoSection(element)
+  return {
+    rect, src, bitmap,
+    frame: frame ? { rect: frame.getBoundingClientRect(), color: getComputedStyle(frame).backgroundColor } : undefined,
+    sectionColor: section ? getComputedStyle(section).backgroundColor : undefined,
+  }
 }
 
-function flyImage(origin: ImageOrigin, target: HTMLImageElement) {
+function photoFrame(image: HTMLImageElement) {
+  return image.closest<HTMLElement>('.catalog-photo, .piece-frame, .piece-worn')
+}
+
+function photoSection(image: HTMLImageElement) {
+  return image.closest<HTMLElement>('.catalog, .piece-intro, .piece-story')
+}
+
+function flightInterface(page: HTMLElement, photo?: HTMLImageElement | null) {
+  const elements = Array.from(page.querySelectorAll<HTMLElement>('[data-flight-reveal]'))
+  for (const card of page.querySelectorAll<HTMLElement>('.catalog-photo')) {
+    if (!photo || !card.contains(photo)) elements.push(card)
+  }
+  const caption = photo?.closest('.piece-frame, .piece-worn')?.querySelector<HTMLElement>('.look-credit')
+  if (caption) elements.push(caption)
+  return elements
+}
+
+function snapshotInterface(page: HTMLElement, image?: HTMLImageElement) {
+  const layer = document.createElement('div')
+  layer.className = 'route-interface-flight'
+  layer.inert = true
+  layer.setAttribute('aria-hidden', 'true')
+
+  const elements = flightInterface(page, image)
+  for (const element of elements) {
+    if (elements.some((parent) => parent !== element && parent.contains(element))) continue
+    const rect = element.getBoundingClientRect()
+    const style = getComputedStyle(element)
+    if (!rect.width || rect.bottom <= 0 || rect.top >= innerHeight || style.visibility !== 'visible') continue
+
+    const copy = element.cloneNode(true) as HTMLElement
+    Object.assign(copy.style, {
+      position: 'fixed', inset: 'auto', left: `${rect.left}px`, top: `${rect.top}px`,
+      boxSizing: 'border-box', width: `${rect.width}px`, height: `${rect.height}px`,
+      maxWidth: 'none', margin: '0', transform: 'none', opacity: style.opacity, color: style.color,
+    })
+    let branch = copy
+    // Keep the styling context without carrying over the departing page's layout.
+    for (let parent = element.parentElement; parent && parent !== page; parent = parent.parentElement) {
+      const wrapper = parent.cloneNode(false) as HTMLElement
+      wrapper.style.display = 'contents'
+      wrapper.append(branch)
+      branch = wrapper
+    }
+    layer.append(branch)
+  }
+  for (const element of layer.querySelectorAll('[id]')) element.removeAttribute('id')
+  return layer
+}
+
+function snapshotHeader(page: HTMLElement) {
+  const header = page.querySelector<HTMLElement>('.site-header')
+  const nav = header?.querySelector('nav')
+  if (!header || !nav) return
+
+  const copy = header.cloneNode(false) as HTMLElement
+  const content = nav.cloneNode(true) as HTMLElement
+  const background = getComputedStyle(header).backgroundColor
+  content.style.opacity = getComputedStyle(nav).opacity
+  copy.classList.add('route-header-flight')
+  copy.inert = true
+  copy.setAttribute('aria-hidden', 'true')
+  copy.append(content)
+  for (const element of copy.querySelectorAll('[id]')) element.removeAttribute('id')
+  return { copy, background }
+}
+
+function flyImage(origin: ImageOrigin, target: HTMLImageElement, outgoing?: HTMLElement, outgoingHeader?: ReturnType<typeof snapshotHeader>, duration: number = motion.flight) {
   const end = photoBounds(target, true)
   const src = target.currentSrc || target.src
   if (!end || end.bottom < 0 || end.top >= window.innerHeight || !src) return
@@ -78,12 +165,85 @@ function flyImage(origin: ImageOrigin, target: HTMLImageElement) {
 
   const x = (end.width - start.width * scale) / 2
   const y = (end.height - start.height * scale) / 2
-  const options = { duration: motion.flight, easing: motion.ease, fill: 'both' } as const
+  const options = { duration, easing: motion.ease, fill: 'both' } as const
+  const backgroundAnimations: Animation[] = []
+  const section = photoSection(target)
+  if (section && origin.sectionColor) {
+    const color = getComputedStyle(section).backgroundColor
+    if (origin.sectionColor !== color) {
+      backgroundAnimations.push(section.animate([
+        { backgroundColor: origin.sectionColor },
+        { backgroundColor: color },
+      ], options))
+    }
+  }
+
+  const frame = photoFrame(target)
+  const startFrame = origin.frame
+  let backdrop: HTMLDivElement | undefined
+  if (frame && startFrame?.rect.width && startFrame.rect.height) {
+    const bounds = frame.getBoundingClientRect()
+    const color = getComputedStyle(frame).backgroundColor
+    const startBounds = startFrame.rect
+    backdrop = document.createElement('div')
+    backdrop.className = 'route-image-backdrop'
+    backdrop.style.width = `${startBounds.width}px`
+    backdrop.style.height = `${startBounds.height}px`
+    overlay.prepend(backdrop)
+    backgroundAnimations.push(
+      backdrop.animate([
+        { transform: `translate(${startBounds.left - end.left}px, ${startBounds.top - end.top}px)`, backgroundColor: startFrame.color },
+        { transform: `translate(${bounds.left - end.left}px, ${bounds.top - end.top}px) scale(${bounds.width / startBounds.width}, ${bounds.height / startBounds.height})`, backgroundColor: color },
+      ], options),
+      backdrop.animate([{ opacity: 1, offset: 0 }, { opacity: 1, offset: .66 }, { opacity: 0 }], {
+        duration, easing: 'linear', fill: 'both',
+      }),
+      frame.animate([{ backgroundColor: 'transparent', offset: 0 }, { backgroundColor: color, offset: .7 }, { backgroundColor: color }], options),
+    )
+  }
   target.dataset.routeFlying = 'true'
   const movement = photo.animate([
     { transform: `translate3d(${start.left - end.left}px, ${start.top - end.top}px, 0) scale(1)` },
     { transform: `translate3d(${x}px, ${y}px, 0) scale(${scale})` },
   ], options)
+  if (outgoing?.childElementCount) {
+    document.body.append(outgoing)
+    outgoing.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: duration * .52,
+      easing: motion.ease,
+      fill: 'both',
+    })
+  }
+  const narrow = window.matchMedia('(max-width: 820px)').matches
+  const product = target.closest<HTMLElement>('[data-gallery-side]')
+  const textOffset = product?.dataset.gallerySide === 'left' ? 22 : -22
+  const page = target.closest<HTMLElement>('[data-active-page]')
+  const header = page?.querySelector<HTMLElement>('.site-header')
+  const nav = header?.querySelector('nav')
+  if (outgoingHeader && header && nav) {
+    document.body.append(outgoingHeader.copy)
+    header.dataset.headerFlying = ''
+    backgroundAnimations.push(
+      header.animate([{ backgroundColor: outgoingHeader.background }, {}], options),
+      outgoingHeader.copy.animate([{ opacity: 1 }, { opacity: 0 }], {
+        ...options, duration: duration * .52,
+      }),
+      nav.animate([{ opacity: 0 }, { opacity: 1 }], {
+        ...options, duration: duration * .86,
+      }),
+    )
+  }
+  const interfaceAnimations = (page ? flightInterface(page, target) : []).map((element) => {
+    const identity = element.dataset.flightReveal === 'identity'
+    const from = identity
+      ? { opacity: 0, transform: narrow ? 'translateY(12px)' : `translateX(${textOffset}px)` }
+      : { opacity: 0 }
+    return element.animate([from, { opacity: 1, transform: 'none' }], {
+      duration: duration * (identity ? .86 : .94),
+      easing: motion.ease,
+      fill: 'backwards',
+    })
+  })
   let blend: Animation | undefined
   let reveal: Animation | undefined
   let finishTimer = 0
@@ -114,6 +274,11 @@ function flyImage(origin: ImageOrigin, target: HTMLImageElement) {
     movement.cancel()
     blend?.cancel()
     reveal?.cancel()
+    backgroundAnimations.forEach((animation) => animation.cancel())
+    interfaceAnimations.forEach((animation) => animation.cancel())
+    outgoing?.remove()
+    outgoingHeader?.copy.remove()
+    if (header) delete header.dataset.headerFlying
     overlay.remove()
     delete target.dataset.routeFlying
     window.removeEventListener('resize', onResize)
@@ -123,21 +288,21 @@ function flyImage(origin: ImageOrigin, target: HTMLImageElement) {
   function crossfade() {
     if (ended || samePhoto || reveal) return
     delete target.dataset.routeFlying
-    const remaining = Math.max(120, motion.flight - Number(movement.currentTime ?? 0))
+    const remaining = Math.max(120, duration - Number(movement.currentTime ?? 0))
     const timing = { duration: remaining, easing: 'ease-in-out', fill: 'both' } as const
     reveal = target.animate([{ opacity: 0 }, { opacity: 1 }], timing)
-    blend = overlay.animate([{ opacity: 1 }, { opacity: 0 }], timing)
+    blend = photo.animate([{ opacity: 1 }, { opacity: 0 }], timing)
   }
 
   const targetObserver = new MutationObserver(() => {
     if (!target.dataset.routeImage) cleanup()
   })
   targetObserver.observe(target, { attributes: true, attributeFilter: ['data-route-image'] })
-  blendTimer = window.setTimeout(() => { if (ready) crossfade() }, motion.flight - 220)
+  blendTimer = window.setTimeout(() => { if (ready) crossfade() }, duration - 180)
   void target.decode().then(() => {
     if (ended) return
     ready = true
-    if (Number(movement.currentTime ?? 0) >= motion.flight - 220) crossfade()
+    if (Number(movement.currentTime ?? 0) >= duration - 180) crossfade()
     if (movement.playState === 'finished') {
       clearTimeout(finishTimer)
       finishTimer = window.setTimeout(cleanup, samePhoto ? 0 : 140)
@@ -171,9 +336,41 @@ function flyImage(origin: ImageOrigin, target: HTMLImageElement) {
       const context = bitmap.getContext('2d')
       if (!context) return
       context.drawImage(photo, 0, 0)
-      return { rect, src: origin.src, bitmap }
+      const currentFrame = backdrop && Number(getComputedStyle(backdrop).opacity) > .5 ? backdrop : frame
+      return {
+        rect, src: origin.src, bitmap,
+        frame: currentFrame ? { rect: currentFrame.getBoundingClientRect(), color: getComputedStyle(currentFrame).backgroundColor } : undefined,
+        sectionColor: section ? getComputedStyle(section).backgroundColor : undefined,
+      }
     },
   }
+}
+
+function flyGraphic(source: { node: HTMLElement; rect: DOMRect }, target: HTMLElement) {
+  const end = target.getBoundingClientRect()
+  if (!end.width || !end.height || end.bottom < 0 || end.top >= innerHeight) return
+  const { rect, node } = source
+  node.classList.add('lab-graphic-flight')
+  node.ariaHidden = 'true'
+  Object.assign(node.style, {
+    width: `${end.width}px`, height: `${end.height}px`, left: `${end.left + window.scrollX}px`, top: `${end.top + window.scrollY}px`,
+  })
+  document.body.append(node)
+  target.dataset.routeFlying = 'true'
+  const animation = node.animate([
+    { transform: `translate3d(${rect.left - end.left}px,${rect.top - end.top}px,0) scale(${rect.width / end.width})` },
+    { transform: 'none' },
+  ], { duration: 540, easing: motion.ease, fill: 'both' })
+  const cleanup = () => {
+    animation.onfinish = null
+    animation.cancel()
+    node.remove()
+    delete target.dataset.routeFlying
+    window.removeEventListener('resize', cleanup)
+  }
+  animation.onfinish = cleanup
+  window.addEventListener('resize', cleanup, { passive: true })
+  return cleanup
 }
 
 function revealStartup(root: HTMLElement) {
@@ -228,7 +425,11 @@ export default function PageTransition({ children, preparePage, renderHome }: {
   const historyEntries = useRef(new Map<string, HistoryEntry>())
   const committed = useRef<Page | null>(null)
   const requested = useRef(location.key)
-  const origin = useRef<{ key: string; slug: string; view?: string; image: ImageOrigin } | null>(null)
+  const origin = useRef<{
+    key: string; slug: string; view?: string; image: ImageOrigin
+    outgoing?: HTMLElement; header?: ReturnType<typeof snapshotHeader>
+  } | null>(null)
+  const graphicOrigin = useRef<{ key: string; id: string; node: HTMLElement; rect: DOMRect } | null>(null)
   const activeMotion = useRef<ReturnType<typeof flyImage>>(undefined)
 
   useLayoutEffect(() => {
@@ -246,6 +447,7 @@ export default function PageTransition({ children, preparePage, renderHome }: {
     if (previous.key === location.key) {
       activeMotion.current?.finish()
       origin.current = null
+      graphicOrigin.current = null
       startTransition(() => setShown({ location, navigationType }))
       return
     }
@@ -258,7 +460,12 @@ export default function PageTransition({ children, preparePage, renderHome }: {
     const view = backToCollection ? undefined : incoming?.sharedView
     const fromCatalog = previous.pathname === '/' && Boolean(productSlug) && location.pathname.startsWith('/product/')
     const focused = document.activeElement?.closest<HTMLElement>('[data-route-focus]')
-    const focus = fromCatalog ? productSlug : focused?.dataset.routeFocus
+    const inLab = (path: string) => path === '/learn' || path.startsWith('/learn/') || path === '/form-id'
+    const labNavigation = inLab(previous.pathname) && inLab(location.pathname) && previous.pathname !== location.pathname
+    const story = labNavigation ? incoming?.sharedStory ?? outgoing?.sharedStory : undefined
+    const module = labNavigation ? incoming?.sharedModule ?? outgoing?.sharedModule : undefined
+    const focus = fromCatalog ? productSlug : labNavigation && incoming?.sharedStory ? `story:${incoming.sharedStory}` :
+      labNavigation && incoming?.sharedModule ? `module:${incoming.sharedModule}` : focused?.dataset.routeFocus
     historyEntries.current.set(previous.key, {
       top: fromCatalog ? incoming?.catalogScroll ?? window.scrollY : window.scrollY,
       focus,
@@ -269,12 +476,34 @@ export default function PageTransition({ children, preparePage, renderHome }: {
     if (!reducedMotion() && slug && (fromCatalog || (backToCollection && slug === productSlug))) {
       const current = sharedImage(root.current, slug, view)
       const story = backToCollection ? root.current.querySelector<HTMLImageElement>(`img[data-route-story="${CSS.escape(slug)}"]`) : undefined
-      const image = activeMotion.current?.currentImage(slug, current?.dataset.routeView) ?? captureImage(current) ?? captureImage(story ?? undefined)
-      if (image) origin.current = { slug, view, key: location.key, image }
+      const primary = activeMotion.current?.currentImage(slug, current?.dataset.routeView) ?? captureImage(current)
+      const image = primary ?? captureImage(story ?? undefined)
+      const oldPage = root.current.querySelector<HTMLElement>('[data-active-page]')
+      if (image) origin.current = {
+        slug, view, key: location.key, image,
+        outgoing: oldPage ? snapshotInterface(oldPage, primary ? current : story ?? undefined) : undefined,
+        header: oldPage ? snapshotHeader(oldPage) : undefined,
+      }
+    }
+    graphicOrigin.current = null
+    if (!reducedMotion() && labNavigation && matchMedia('(min-width: 821px) and (pointer: fine)').matches) {
+      if (story) {
+        const key = `story:${story}`
+        const image = activeMotion.current?.currentImage(key) ?? captureImage(sharedImage(root.current, key))
+        if (image) origin.current = { slug: key, key: location.key, image }
+      }
+      if (module) {
+        const source = Array.from(root.current.querySelectorAll<HTMLElement>('[data-route-graphic]'))
+          .find((item) => item.dataset.routeGraphic === module && item.getClientRects().length > 0)
+        const rect = source?.getBoundingClientRect()
+        if (source && rect?.width && rect.bottom > 0 && rect.top < innerHeight) {
+          const node = source.cloneNode(true) as HTMLElement
+          node.style.color = getComputedStyle(source).color
+          graphicOrigin.current = { key: location.key, id: module, node, rect }
+        }
+      }
     }
     activeMotion.current?.finish()
-
-    let departure: Animation | undefined
     let disposed = false
 
     function stillRequested() {
@@ -285,24 +514,10 @@ export default function PageTransition({ children, preparePage, renderHome }: {
       if (stillRequested()) startTransition(() => setShown({ location, navigationType }))
     }
 
-    function showPage() {
-      if (!stillRequested()) return
-      const oldPage = backToCollection && !origin.current && !reducedMotion() ? root.current?.querySelector('[data-active-page] main') : null
-      if (!oldPage) {
-        mountPage()
-        return
-      }
-      departure = oldPage.animate([{ opacity: 1 }, { opacity: .8 }], { duration: 180, easing: motion.ease, fill: 'forwards' })
-      void departure.finished.then(mountPage, () => undefined)
-    }
-
     const preparation = previous.pathname === location.pathname ? undefined : preparePage(location.pathname)
-    if (preparation) void preparation.then(showPage, showPage)
-    else showPage()
-    return () => {
-      disposed = true
-      departure?.cancel()
-    }
+    if (preparation) void preparation.then(mountPage, mountPage)
+    else mountPage()
+    return () => { disposed = true }
   }, [location, navigationType, preparePage, shown.location])
 
   const commit = useCallback((element: HTMLElement) => {
@@ -329,8 +544,10 @@ export default function PageTransition({ children, preparePage, renderHome }: {
       alignCard()
       settleFrame = requestAnimationFrame(alignCard)
     } else if (saved) window.scrollTo({ top: saved.top, behavior: 'instant' })
-    else if (anchor && element.contains(anchor) && isNewPage) anchor.scrollIntoView({ behavior: 'instant' })
-    else if (!anchor && (isNewPage || before?.location.hash)) window.scrollTo({ top: 0, behavior: 'instant' })
+    else if (anchor && element.contains(anchor) && (isNewPage || shown.navigationType !== 'POP')) {
+      anchor.scrollIntoView({ behavior: isNewPage || reducedMotion() ? 'instant' : 'smooth' })
+    }
+    else if (!anchor && (isNewPage || (before?.location.hash && before.location.search === shown.location.search))) window.scrollTo({ top: 0, behavior: 'instant' })
 
     if (before && isNewPage) {
       const catalogFocus = shown.navigationType === 'POP' && shown.location.pathname === '/'
@@ -340,7 +557,7 @@ export default function PageTransition({ children, preparePage, renderHome }: {
       const focus = focusKey && Array.from(element.querySelectorAll<HTMLElement>('[data-route-focus]'))
         .find((item) => item.dataset.routeFocus === focusKey && item.getClientRects().length > 0)
       const main = element.querySelector<HTMLElement>('main')
-      const destination = focus || anchor || main
+      const destination = focus || anchor || element.querySelector<HTMLElement>('[data-page-title]') || main
       destination?.focus({ preventScroll: true })
     }
 
@@ -353,17 +570,27 @@ export default function PageTransition({ children, preparePage, renderHome }: {
     const from = origin.current
     const target = from?.key === shown.location.key ? sharedImage(element, from.slug, from.view) : undefined
     const reduced = reducedMotion()
-    const endFlight = !reduced && from && target ? flyImage(from.image, target) : undefined
+    const endFlight = !reduced && from && target
+      ? flyImage(from.image, target, from.outgoing, from.header, from.slug.startsWith('story:') ? 550 : motion.flight)
+      : undefined
+    origin.current = null
+    const graphic = graphicOrigin.current
+    const graphicTarget = graphic?.key === shown.location.key ?
+      Array.from(element.querySelectorAll<HTMLElement>('[data-route-graphic]')).find((item) => item.dataset.routeGraphic === graphic.id) : undefined
+    const endGraphic = !reduced && graphic && graphicTarget ? flyGraphic(graphic, graphicTarget) : undefined
+    graphicOrigin.current = null
+    const labPage = element.querySelector('.lab')
     const entrance = element.querySelector('[data-enter]') ?? element.querySelector('main')
-    const animation = endFlight ? undefined : entrance?.animate(
+    const animation = endFlight || endGraphic ? undefined : entrance?.animate(
       [{ opacity: .84 }, { opacity: 1 }],
-      { duration: reduced ? 100 : motion.transition, easing: motion.ease },
+      { duration: reduced ? 100 : labPage ? 180 : motion.transition, easing: motion.ease },
     )
     activeMotion.current = endFlight
     return () => {
       cancelAnimationFrame(settleFrame)
       startup?.()
       endFlight?.finish()
+      endGraphic?.()
       animation?.cancel()
     }
   }, [shown])

@@ -2,12 +2,17 @@ import { useEffect, useRef } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Arrow, Wordmark } from '../components/Interface'
 import PageTone, { useReadingTone } from '../components/PageTone'
+import { modules, storyPath } from '../lab/content'
 import { merch, merchImage, priceLabel, productUrl } from '../merch'
 import type { MerchItem } from '../merch'
 import ProductGallery, { productImageSizes } from './ProductGallery'
 import './product.css'
 
-function ProductView({ product, initialView }: { product: MerchItem; initialView: 'front' | 'look' }) {
+function ProductView({ product, initialView, gallerySide }: {
+  product: MerchItem
+  initialView: 'front' | 'look'
+  gallerySide: 'left' | 'right'
+}) {
   const navigate = useNavigate()
   const { state } = useLocation()
   const catalogIndex = useRef<number | undefined>(state?.catalogIndex).current
@@ -18,13 +23,14 @@ function ProductView({ product, initialView }: { product: MerchItem; initialView
   const next = merch[(position + 1) % merch.length]
   const storyTone = product.slug === 'ravenstvo' ? 'red' : product.slug === 'hranilishche' ? 'light' : 'dark'
   const imageSizes = productImageSizes[product.slug]
+  const lesson = modules.find((module) => module.product === product.slug)?.stories[0]
 
   useEffect(() => {
     document.title = `${product.name} — ТРЕТЬЯ ФОРМА`
   }, [product.name])
 
   return (
-    <div className="piece-page" data-piece={product.slug}>
+    <div className="piece-page" data-piece={product.slug} data-gallery-side={gallerySide}>
       <PageTone tone={tone} />
       <a className="skip-link" href="#piece-main">К содержанию</a>
       <header className={`site-header piece-header header--${tone}`}>
@@ -35,14 +41,17 @@ function ProductView({ product, initialView }: { product: MerchItem; initialView
             event.preventDefault()
             navigate(-distanceToCatalog)
           }}><Arrow direction="left" /> Вся коллекция</Link>
-          <Link to="/learn" className="piece-learn text-link">О цифровом рубле <Arrow direction="diagonal" /></Link>
+          <div className="piece-lab-nav">
+            <Link to="/learn" className="piece-learn text-link">FORM LAB</Link>
+            <Link to="/form-id" className="piece-learn text-link">FORM ID</Link>
+          </div>
         </nav>
       </header>
 
       <main id="piece-main" ref={mainRef} tabIndex={-1}>
         <section className="piece-intro" data-tone={product.tone} data-enter aria-labelledby="piece-title">
           <div className="wrap piece-lead">
-            <div className="piece-identity">
+            <div className="piece-identity" data-flight-reveal="identity">
               <p className="micro piece-kicker"><span aria-hidden="true">/</span> DROP 001 · {product.type}</p>
               <h1 className="display" id="piece-title">{product.name}<span>.</span></h1>
               <p className="piece-summary">{product.description}</p>
@@ -50,10 +59,7 @@ function ProductView({ product, initialView }: { product: MerchItem; initialView
                 <strong>{priceLabel(product.price)}</strong>
                 <span>Ориентировочная цена</span>
               </div>
-              <Link className="piece-detail-link text-link" to="#characteristics" state={state} onClick={(event) => {
-                if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
-                document.getElementById('characteristics')?.scrollIntoView()
-              }}>Рассмотреть детали <Arrow direction="down" /></Link>
+              <Link className="piece-detail-link text-link" to="#characteristics" state={state}>Рассмотреть детали <Arrow direction="down" /></Link>
             </div>
             <ProductGallery product={product} initialView={initialView} />
           </div>
@@ -65,9 +71,13 @@ function ProductView({ product, initialView }: { product: MerchItem; initialView
               <img data-route-story={product.slug} src={merchImage(product, 'look')} alt={product.lookAlt} width={imageSizes.look[0]} height={imageSizes.look[1]} loading="lazy" decoding="async" />
               <figcaption className="look-credit">Визуализация образа</figcaption>
             </figure>
-            <div className="piece-story-copy">
+            <div className="piece-story-copy" data-flight-reveal>
               <h2 className="display" id="story-title">{product.motif}</h2>
               <p>{product.story}</p>
+              <div className="piece-story-links">
+                <Link to={`/learn/decode/${product.slug}`} className="text-link">Расшифровать принт <Arrow direction="diagonal" /></Link>
+                {lesson && <Link to={storyPath(lesson)} className="text-link">Связанная история в FORM LAB <Arrow direction="diagonal" /></Link>}
+              </div>
             </div>
           </div>
         </section>
@@ -117,5 +127,8 @@ export default function Product() {
   const product = merch.find((item) => item.slug === slug)
   if (!product) return <Navigate to="/#drop" replace />
   const initialView = state?.sharedProduct === product.slug && state.sharedView === 'look' ? 'look' : 'front'
-  return <ProductView key={product.slug} product={product} initialView={initialView} />
+  const defaultSide = product.slug === 'ravenstvo' || product.slug === 'hranilishche' ? 'left' : 'right'
+  const catalogSide = state?.sharedProduct === product.slug ? state.gallerySide : undefined
+  const gallerySide = catalogSide === 'left' || catalogSide === 'right' ? catalogSide : defaultSide
+  return <ProductView key={product.slug} product={product} initialView={initialView} gallerySide={gallerySide} />
 }

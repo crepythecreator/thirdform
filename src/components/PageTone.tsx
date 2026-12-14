@@ -26,12 +26,16 @@ export function useReadingSection(main: RefObject<HTMLElement | null>, active = 
 
   useLayoutEffect(() => {
     if (!active) return
-    const sections = Array.from(main.current?.querySelectorAll<HTMLElement>('[data-tone]') ?? [])
-    if (!sections.length) return
+    if (!main.current) return
     let frame = 0
 
     function measure() {
       frame = 0
+      const sections = main.current?.querySelectorAll<HTMLElement>('[data-tone]')
+      if (!sections?.length) {
+        setSection(null)
+        return
+      }
       const viewport = window.visualViewport
       const line = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) * .19
       let visible = sections[0]

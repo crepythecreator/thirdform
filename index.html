@@ -26,7 +26,7 @@
       const startupTimer = setTimeout(() => {
         const loader = document.getElementById('route-loader')
         if (loader) loader.dataset.state = 'failed'
-      }, 4000)
+      }, 14000)
       addEventListener('third-form-ready', () => {
         clearTimeout(startupTimer)
         try { sessionStorage.setItem('third-form-visited', '1') } catch {}

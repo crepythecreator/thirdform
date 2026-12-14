@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto'
+import { writeFileSync } from 'node:fs'
 import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
+import { issueOwnerItems, ownerSettings } from './owner-store.mjs'
+import { operationsSettings } from './operations-store.mjs'
+import { recordRedemption, setupMetrics } from './operations-metrics.mjs'
 import QRCode from 'qrcode'
 import { hashToken, newToken, openLearningDatabase, redeemPromo, transaction } from './database.mjs'
 
@@ -55,15 +59,53 @@ async function issue(origin, rawCount) {
   }
 }
 
+async function issueOwners(slug, rawCount) {
+  const { mode, origin } = ownerSettings()
+  if (mode === 'demo') throw new Error('Включите режим preview или live и задайте FORM_OWNER_ORIGIN.')
+  const root = resolve('.data', 'owner-labels')
+  await mkdir(root, { recursive: true, mode: 0o700 })
+  const folder = await mkdtemp(join(root, 'batch-'))
+  let db
+  let exported = false
+  try {
+    db = openLearningDatabase()
+    const rows = issueOwnerItems(db, mode, slug, rawCount === undefined ? 1 : Number(rawCount), (items) => {
+      const labels = items.map(({ serial, product, activation }) => {
+        const link = new URL(`/form-id/owner#activate=${activation}`, origin).href
+        const file = `${serial}.svg`
+        const qr = QRCode.create(link, { errorCorrectionLevel: 'Q' })
+        const { size, data } = qr.modules
+        const modules = []
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) if (data[y * size + x]) modules.push(`M${x + 4},${y + 4}h1v1h-1z`)
+        }
+        const width = size + 8
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${width}" shape-rendering="crispEdges"><rect width="${width}" height="${width}" fill="white"/><path d="${modules.join('')}"/></svg>`
+        writeFileSync(join(folder, file), svg, { mode: 0o600, flag: 'wx' })
+        return `${serial},${product},${activation},${file},${link}`
+      })
+      writeFileSync(join(folder, 'private.csv'), 'serial,product,activation,file,url\n' + labels.join('\n') + '\n',
+        { mode: 0o600, flag: 'wx' })
+    })
+    exported = true
+    console.log(`Выпущено изделий: ${rows.length}. Закрытый файл: ${folder}/private.csv`)
+  } finally {
+    db?.close()
+    if (!exported) await rm(folder, { recursive: true, force: true })
+  }
+}
+
 function redeem(rawCode, rawOrder) {
   const code = rawCode?.trim().toUpperCase()
   const order = rawOrder?.trim()
-  if (!/^TF-[A-F0-9]{16}$/.test(code ?? '') || !order || order.length > 120) {
+  if (!/^TF-(?:[A-F0-9]{16}|[A-F0-9]{24})$/.test(code ?? '') || !order || order.length > 120) {
     throw new Error('Укажите промокод и номер заказа.')
   }
   const db = openLearningDatabase()
   try {
-    const result = redeemPromo(db, code, order)
+    const settings = operationsSettings()
+    if (settings.retention) setupMetrics(db)
+    const result = transaction(db, () => redeemPromo(db, code, order, (instance) => recordRedemption(db, settings, instance)))
     console.log(JSON.stringify(result))
     if (result.status === 'already_redeemed' || result.status === 'unknown_code') process.exitCode = 1
   } finally {
@@ -74,8 +116,9 @@ function redeem(rawCode, rawOrder) {
 try {
   const [command, first, second] = process.argv.slice(2)
   if (command === 'issue') await issue(first, second)
+  else if (command === 'owner-issue') await issueOwners(first, second)
   else if (command === 'redeem') redeem(first, second)
-  else throw new Error('Используйте npm run qr:issue или npm run promo:redeem.')
+  else throw new Error('Используйте npm run qr:issue, npm run owner:issue или npm run promo:redeem.')
 } catch (error) {
   console.error(error.message)
   process.exitCode = 1

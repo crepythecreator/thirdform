@@ -28,14 +28,18 @@ html, body, .viewport-color {
 .site-header { padding-top: var(--safe-top); background-color: rgb(var(--header-bg)); }
 
 [data-route-flying] { visibility: hidden !important; }
+.route-interface-flight { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
+.site-header[data-header-flying] { transition: none; }
+.site-header.route-header-flight { z-index: 7; background: transparent; pointer-events: none; }
 .route-image-flight {
   position: absolute;
   width: 0;
   height: 0;
   pointer-events: none;
-  z-index: 4;
+  z-index: 3;
 }
 .route-image-flight > canvas { display: block; max-width: none; transform-origin: top left; }
+.route-image-backdrop { position: absolute; inset: 0 auto auto 0; transform-origin: top left; }
 .route-pending {
   position: fixed;
   z-index: 8;

@@ -1,0 +1,17 @@
+**
+!package.json
+!package-lock.json
+!index.html
+!tsconfig.json
+!vite.config.ts
+!src/
+!src/**
+!public/
+!public/**
+!server/
+!server/**
+!shared/
+!shared/**
+!deploy/
+!deploy/nginx.conf
+**/.DS_Store

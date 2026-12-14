@@ -1,12 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { merch, merchImage, priceLabel, productUrl } from '../merch'
+import { merch, merchImage, priceLabel, productCutoutSizes, productUrl } from '../merch'
 import { motion, reducedMotion } from '../motionTokens'
 import { Arrow } from './Interface'
 
 type Mode = 'lookbook' | 'index'
 const storageKey = 'third-form-catalog-layout'
-const frontSizes = [[554, 650], [537, 655], [458, 718], [528, 388]]
 const modes = [{ id: 'lookbook', name: 'Lookbook' }, { id: 'index', name: 'Index' }] as const
 
 function preferredMode(): Mode {
@@ -42,7 +41,7 @@ export default function Collection() {
   return (
     <section id="drop" className="chapter catalog" data-tone="light" data-mode={mode} tabIndex={-1} aria-labelledby="drop-title">
       <div className="wrap">
-        <div className="catalog-lead">
+        <div className="catalog-lead" data-flight-reveal>
           <div>
             <p className="micro chapter-kicker">03 / Коллекция</p>
             <h2 className="display section-title" id="drop-title">Четыре<br />объекта.</h2>
@@ -59,22 +58,26 @@ export default function Collection() {
               <Link to={productUrl(product)} data-route-focus={product.slug} className="catalog-link" onClick={(event) => {
                 if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
                 event.preventDefault()
+                const card = event.currentTarget.getBoundingClientRect()
+                const photo = event.currentTarget.querySelector('[data-route-image]')?.getBoundingClientRect() ?? card
+                const gallerySide = photo.left + photo.width / 2 < document.documentElement.clientWidth / 2 ? 'left' : 'right'
                 navigate(productUrl(product), {
                   state: {
                     sharedProduct: product.slug,
                     sharedView: view,
                     catalogIndex: window.history.state?.idx ?? 0,
                     catalogScroll: window.scrollY,
-                    cardTop: event.currentTarget.getBoundingClientRect().top,
+                    cardTop: card.top,
+                    gallerySide,
                   },
                 })
               }}>
                 <div className="catalog-photo">
                   <img className="catalog-look" data-route-image={view === 'look' ? product.slug : undefined} data-route-view="look" aria-hidden={view !== 'look'} src={merchImage(product, 'look')} width="1122" height="1402" alt={product.lookAlt} decoding="async" fetchPriority="low" />
-                  <img className="catalog-front" data-route-image={view === 'front' ? product.slug : undefined} data-route-view="front" aria-hidden={view !== 'front'} src={merchImage(product, 'front')} width={frontSizes[index][0]} height={frontSizes[index][1]} alt={product.frontAlt} decoding="async" fetchPriority="low" />
-                  <span className="micro catalog-object" aria-hidden="true">OBJECT_0{index + 1}</span>
+                  <img className="catalog-front" data-route-image={view === 'front' ? product.slug : undefined} data-route-view="front" aria-hidden={view !== 'front'} src={merchImage(product, 'front')} width={productCutoutSizes[product.slug].front[0]} height={productCutoutSizes[product.slug].front[1]} alt={product.frontAlt} decoding="async" fetchPriority="low" />
+                  <span className="micro catalog-object" data-flight-reveal aria-hidden="true">OBJECT_0{index + 1}</span>
                 </div>
-                <div className="catalog-item-meta">
+                <div className="catalog-item-meta" data-flight-reveal>
                   <div>
                     <span className="micro catalog-type">{product.type}</span>
                     <h3>{product.name}</h3>
@@ -86,7 +89,7 @@ export default function Collection() {
             </li>
           ))}
         </ul>
-        <p className="catalog-note">Цены ориентировочные.</p>
+        <p className="catalog-note" data-flight-reveal>Цены ориентировочные.</p>
       </div>
     </section>
   )

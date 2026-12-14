@@ -1,0 +1,7 @@
+site-a.example.com {
+    reverse_proxy 127.0.0.1:8081
+}
+
+site-b.example.com {
+    reverse_proxy 127.0.0.1:8082
+}
